@@ -1,98 +1,146 @@
 # Architecture
 
-This document explains the boundaries in this repository, why each one exists,
-and how they are enforced. It is the reference for "where does this code go?".
+**Status:** Authoritative · **Phase:** 1 (Architecture & Standards) · **Last reviewed:** 2026-07-31
 
-For what gets built when, see [`roadmap.md`](./roadmap.md).
+This is the top-level technical design for the Lookup AI platform. It defines the
+boundaries, explains why each exists, and points at the document that owns each
+detail.
+
+Read this first. Every other document in [`docs/`](./README.md) elaborates one
+part of it and must not contradict it.
 
 ---
 
-## 1. The one rule
+## 1. What the system does
 
-**Dependencies point inwards. Never outwards.**
+Lookup AI unifies data an organisation already owns — content, analytics, search
+performance, engineering backlog — and applies large language models to turn it
+into decisions and shipped work.
 
+Three properties drive every structural decision:
+
+| Property                                                              | Consequence for the architecture                                                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Data lives in ten-plus third-party systems** we do not control      | Vendors are leaf nodes behind ports. Their shapes never travel inward. See [`connectors.md`](./connectors.md).                     |
+| **The valuable work is slow** — crawls, 16-month backfills, LLM calls | A separate worker process from day one. Request latency must never be coupled to vendor latency.                                   |
+| **We hold customer credentials** to analytics and source repositories | Encryption at rest, permission-based authorisation, tenant scoping enforced at the data layer. See [`security.md`](./security.md). |
+
+---
+
+## 2. System context
+
+```mermaid
+graph TB
+    User([User])
+    subgraph Lookup AI
+        DASH[apps/dashboard<br/>Next.js 15 · React 19]
+        API[apps/api<br/>NestJS 11]
+        WORK[apps/worker<br/>Node 22]
+        PG[(PostgreSQL 17<br/>relational truth)]
+        REDIS[(Redis 7.4<br/>cache · queue · locks)]
+    end
+    subgraph External systems
+        CMS[WordPress]
+        ENG[GitHub · Jira]
+        ANALYTICS[GA4 · Search Console<br/>Clarity · Semrush]
+        CAL[Google Calendar<br/>Outlook Calendar]
+        LLM[Claude · OpenAI · Gemini]
+    end
+
+    User -->|HTTPS| DASH
+    DASH -->|JSON over HTTPS| API
+    API --> PG
+    API -->|enqueue| REDIS
+    WORK -->|consume| REDIS
+    WORK --> PG
+    WORK --> CMS
+    WORK --> ENG
+    WORK --> ANALYTICS
+    WORK --> CAL
+    WORK --> LLM
+    API -.->|read-through cache| REDIS
 ```
-        ┌───────────────────────────────────────────────────────────┐
-        │  Presentation      controllers · guards · DTOs · pages     │
-        │  ┌─────────────────────────────────────────────────────┐  │
-        │  │  Application    use cases · ports (interfaces)       │  │
-        │  │  ┌───────────────────────────────────────────────┐  │  │
-        │  │  │  Domain      entities · value objects · rules  │  │  │
-        │  │  │              (imports NOTHING)                │  │  │
-        │  │  └───────────────────────────────────────────────┘  │  │
-        │  └─────────────────────────────────────────────────────┘  │
-        │  Infrastructure    ORM · HTTP clients · vendor SDKs        │
-        │                    (implements application ports)          │
-        └───────────────────────────────────────────────────────────┘
+
+**Note the asymmetry:** the API talks to datastores; the **worker** talks to
+vendors. The API may make an outbound vendor call only for interactive
+credential validation (`testConnection`), never to serve page data.
+
+---
+
+## 3. The dependency rule
+
+Everything reduces to one rule: **dependencies point inwards, never outwards.**
+
+```mermaid
+graph LR
+    subgraph Presentation
+        P[controllers · guards · DTOs · pages]
+    end
+    subgraph Application
+        A[use cases · ports]
+    end
+    subgraph Domain
+        D[entities · value objects · rules]
+    end
+    subgraph Infrastructure
+        I[ORM · HTTP clients · vendor SDKs]
+    end
+
+    P --> A
+    A --> D
+    I --> A
+    I --> D
 ```
 
-An inner layer must never know what is outside it. Concretely:
-
-| Layer              | May import                | Must never import                               |
-| ------------------ | ------------------------- | ----------------------------------------------- |
-| **Domain**         | nothing                   | NestJS, Prisma, React, any vendor SDK, `node:*` |
-| **Application**    | domain, ports it declares | any concrete adapter, any framework             |
-| **Infrastructure** | domain, application ports | presentation                                    |
-| **Presentation**   | application use cases     | infrastructure directly                         |
+| Layer              | May import                | Must never import                         |
+| ------------------ | ------------------------- | ----------------------------------------- |
+| **Domain**         | nothing                   | NestJS, ORM, React, vendor SDKs, `node:*` |
+| **Application**    | domain, ports it declares | any concrete adapter, any framework       |
+| **Infrastructure** | domain, application ports | presentation                              |
+| **Presentation**   | application use cases     | infrastructure directly                   |
 
 ### Why this is worth the discipline
 
-Lookup AI's core value comes from correlating data across nine third-party
-systems. Those systems change their APIs, their auth models and their rate limits
-without asking. If a use case imports a vendor SDK, then:
+If a use case imports a vendor SDK, then you cannot test it without the network,
+a vendor's breaking change edits business logic, and adding a vendor becomes a
+refactor rather than a new file. With nine planned connectors, that compounds
+nine times.
 
-- you cannot test the use case without the network,
-- a vendor's breaking change edits business logic,
-- swapping or adding a vendor becomes a refactor rather than a new file.
+### How it is enforced
 
-Inverting the dependency makes each vendor a leaf node. That is the whole point.
-
----
-
-## 2. Applications
-
-### `apps/api` — NestJS
-
-The synchronous surface: HTTP requests, authentication, authorisation,
-validation, and enqueueing work. It must stay fast, which means it does not talk
-to vendor APIs on the request path.
-
-Feature modules follow the layering above:
-
-```
-src/
-  <feature>/
-    domain/            entities, value objects, domain events
-    application/       use cases, port interfaces
-    infrastructure/    repositories, vendor adapters
-    presentation/      controllers, DTOs, guards
-    <feature>.module.ts
-```
-
-NestJS's DI container is what makes the inversion practical: a use case receives
-a `SearchConsolePort`, and the module decides at composition time whether that is
-the real adapter or a fake.
-
-### `apps/worker` — Node
-
-Everything slow, retryable or scheduled: crawls, historical backfills, vendor
-syncs, LLM pipelines. It shares the domain and application layers with the API and
-differs only in what triggers a use case — a queue message instead of a request.
-
-It is a separate process because the two scale on different signals: the API on
-request volume, the worker on queue depth. A shared process would force you to
-scale both for either.
-
-### `apps/dashboard` — Next.js
-
-Server Components by default; client interactivity is opt-in. Server-side code
-may call the API or, for reads, the application layer directly. Secrets never
-cross into a client component — enforced structurally by keeping the
-server-only configuration surface separate from the client-safe one.
+Rules relying on reviewer memory erode. Each boundary has a mechanical check —
+the full matrix lives in [`coding-standards.md`](./coding-standards.md#1-enforcement-matrix).
 
 ---
 
-## 3. Packages
+## 4. Workspace topology
+
+```mermaid
+graph BT
+    SHARED["@lookup-ai/shared<br/>(imports nothing)"]
+    CONFIG["@lookup-ai/config"]
+    LOGGER["@lookup-ai/logger"]
+    AUTH["@lookup-ai/auth"]
+    UI["@lookup-ai/ui"]
+    API[apps/api]
+    WORKER[apps/worker]
+    DASH[apps/dashboard]
+
+    CONFIG --> SHARED
+    LOGGER --> SHARED
+    AUTH --> SHARED
+    UI --> SHARED
+    API --> CONFIG
+    API --> LOGGER
+    API --> AUTH
+    API --> SHARED
+    WORKER --> CONFIG
+    WORKER --> LOGGER
+    WORKER --> SHARED
+    DASH --> UI
+    DASH --> SHARED
+    DASH --> CONFIG
+```
 
 | Package             | Role                                                  | Depends on             |
 | ------------------- | ----------------------------------------------------- | ---------------------- |
@@ -100,119 +148,162 @@ server-only configuration surface separate from the client-safe one.
 | `@lookup-ai/config` | The only module that reads the environment.           | `shared`               |
 | `@lookup-ai/logger` | Logging port + redaction policy. Adapter injected.    | `shared`               |
 | `@lookup-ai/auth`   | Identity, roles, permissions, credential contracts.   | `shared`               |
-| `@lookup-ai/ui`     | React component library, theme-token driven.          | `shared` + React peers |
+| `@lookup-ai/ui`     | React component library, semantic-token driven.       | `shared` + React peers |
 
-`shared` importing nothing is the load-bearing constraint. It means domain logic
-can be tested with no framework, no database and no DOM — which is what keeps the
-test suite fast enough that people actually run it.
+`shared` importing **nothing** is the load-bearing constraint: it means domain
+logic is testable with no framework, no database and no DOM, which is what keeps
+the suite fast enough that people actually run it.
 
 ### Compiled vs. just-in-time packages
 
-`config`, `logger`, `auth` and `shared` compile to `dist/` and are consumed
-through their `exports` map. This is what lets NestJS — still CommonJS — consume
-them with no bundler, and it keeps `.d.ts` output stable for consumers.
+| Kind                                           | Packages                             | Why                                                                                                                                                                                     |
+| ---------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Compiled** (`dist/`, consumed via `exports`) | `shared`, `config`, `logger`, `auth` | NestJS 11 is CommonJS and consumes them with no bundler; `.d.ts` output stays stable for consumers.                                                                                     |
+| **Just-in-time** (ships TypeScript source)     | `ui`                                 | Tailwind's scanner must see class names in source, and `'use client'` directives survive intact rather than depending on a compiler preserving them. Consumer sets `transpilePackages`. |
 
-`ui` is the exception: it exports TypeScript source and the dashboard transpiles
-it (`transpilePackages`). Two reasons — Tailwind's scanner must see the class
-names in the source to generate utilities for them, and `'use client'` directives
-survive intact rather than depending on a compiler preserving them.
-
----
-
-## 4. How the boundaries are enforced
-
-Rules that rely on reviewer memory are rules that erode. Each boundary here has a
-mechanical check:
-
-| Boundary                                | Enforcement                                                                        |
-| --------------------------------------- | ---------------------------------------------------------------------------------- |
-| No unvalidated configuration            | `no-restricted-syntax` bans `process.env` outside `config` and app bootstrap files |
-| No `any` leaking from vendor payloads   | `no-explicit-any` + the `no-unsafe-*` family, as errors                            |
-| No circular dependencies between layers | `import/no-cycle`                                                                  |
-| No phantom dependencies                 | `import/no-extraneous-dependencies` + pnpm's isolated `node_modules`               |
-| Undefined array/record access           | `noUncheckedIndexedAccess`                                                         |
-| Unhandled async work                    | `no-floating-promises`, `no-misused-promises`                                      |
-| Secrets in the environment template     | `pnpm env:check` fails on credential-shaped values                                 |
-| Formatting disagreements                | Prettier is the single authority; ESLint's stylistic rules are off                 |
-
-What is **not** mechanically enforced, and therefore belongs to review: whether a
-new file is in the right layer, whether a port is the right abstraction, and
-whether a comment explains a decision or restates the code.
+> **Trap, learned the hard way.** A workspace whose type-check (`tsc --noEmit`)
+> and build share one `tsconfig.json` also shares one `.tsbuildinfo`. The
+> type-check runs first, the build decides it is up to date, and `dist/` comes
+> out **empty while the command exits 0**. Every emitting workspace therefore has
+> a separate `tsconfig.build.json` with its own `tsBuildInfoFile`, and CI asserts
+> build artefacts are non-empty.
 
 ---
 
-## 5. Data & state
+## 5. Runtime topology and scaling
 
-| Store          | Holds                                                                | Notes                                                      |
-| -------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **PostgreSQL** | Relational truth: organisations, projects, pages, metrics, audit log | Every query scoped by `organisationId`                     |
-| **Redis**      | Cache, rate-limit counters, job queue, distributed locks             | Treated as ephemeral — durable state never lives only here |
+| Process     | Scales on                      | Stateless? | Notes                                                                                        |
+| ----------- | ------------------------------ | ---------- | -------------------------------------------------------------------------------------------- |
+| `dashboard` | Request volume                 | Yes        | Server Components; standalone output for containers                                          |
+| `api`       | Request volume                 | Yes        | No vendor calls on the request path                                                          |
+| `worker`    | **Queue depth**                | Yes        | Per-tenant concurrency caps so one large customer cannot starve others                       |
+| PostgreSQL  | Vertically, then read replicas | —          | Connection pool sized against `max_connections` across **all** replicas                      |
+| Redis       | Memory / throughput            | —          | `maxmemory-policy noeviction` — it holds the job queue, and evicting a queued job loses work |
 
-Two stores, deliberately. A third datastore is a decision requiring
-justification, not a default: each one adds a backup strategy, a failure mode, a
-monitoring surface and an on-call runbook.
-
----
-
-## 6. Cross-cutting concerns
-
-**Configuration** — parsed and validated once at startup; a failure exits
-non-zero with every problem listed, not just the first. Configuration is a fact
-about the process, not mutable state.
-
-**Logging** — structured JSON with stable field names, correlated by `requestId`
-and `tenantId`, redacted by policy. Interpolated strings are not logs; they are
-prose that happens to be in a log file.
-
-**Errors** — expected failures (rate limits, expired tokens, malformed vendor
-payloads) are modelled as values via `Result<T, E>`, so the compiler forces the
-caller to handle them. Exceptions are reserved for genuinely exceptional
-situations.
-
-**Secrets** — third-party OAuth tokens are encrypted with AES-256-GCM before
-storage and decrypted only in the adapter about to make the outbound call. The
-`Secret<T>` brand exists so redaction can become a type-level guarantee rather
-than a habit.
-
-**Idempotency** — any job with an external side effect carries an idempotency
-key. Retries are inevitable; duplicated writes to a customer's CMS or repository
-are not acceptable.
+The API and worker share the domain and application layers and differ only in
+what triggers a use case: an HTTP request versus a queue message. That is the
+whole reason the split is cheap.
 
 ---
 
-## 7. Adding a connector
+## 6. Request and job lifecycles
 
-The connector framework (Phase 6) exists so this list stays short and identical
-for every vendor:
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant D as dashboard
+    participant A as api
+    participant R as Redis
+    participant W as worker
+    participant V as Vendor API
+    participant P as PostgreSQL
 
-1. Define the vendor-agnostic port in the application layer, if one does not
-   already fit.
-2. Add the provider to `INTEGRATION_PROVIDERS` in `@lookup-ai/shared`. The
-   compiler will now point at every `switch` that does not handle it.
-3. Implement the adapter in infrastructure: `authorise`, `refresh`,
-   `testConnection`, `sync`, `revoke`.
-4. Declare its rate limits and quota costs in configuration — not as literals in
-   the adapter.
-5. Map vendor payloads onto the shared page/keyword model at the boundary. Vendor
-   shapes must not travel inwards.
-6. Pass the connector contract test suite.
-7. Add metrics and a runbook entry. A connector with no observability cannot be
-   supported.
+    U->>D: Request a connector sync
+    D->>A: POST /v1/integrations/{id}/sync
+    A->>A: Authenticate · authorise · validate
+    A->>R: Enqueue job (idempotency key)
+    A-->>D: 202 Accepted + job id
+    D-->>U: "Sync started"
+    W->>R: Consume job
+    W->>P: Load encrypted credential
+    W->>W: Decrypt in the adapter
+    W->>V: Fetch (rate-limited, retried)
+    V-->>W: Payload
+    W->>W: Map to domain model at the boundary
+    W->>P: Persist + watermark
+    W->>R: Publish progress
+    D->>A: GET /v1/jobs/{id}
+    A-->>D: Status
+```
 
-If a step needs a change to the framework itself, that is a signal the port is
-wrong — fix the abstraction rather than special-casing the vendor.
+Two invariants visible above, both non-negotiable:
+
+1. **Credentials are decrypted only in the adapter about to make the call** —
+   never loaded decrypted into a use case. See [`security.md`](./security.md).
+2. **Vendor payloads are mapped at the boundary.** A vendor shape must never
+   reach the domain. See [`connectors.md`](./connectors.md).
 
 ---
 
-## 8. Decisions already made (and why)
+## 7. Data and state
 
-| Decision                    | Rationale                                                                                     | Revisit when                                              |
-| --------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Monorepo, not polyrepo      | The three apps share types, config and validation; separate repos means versioned drift.      | Independent release cadences become a genuine constraint. |
-| NestJS for the API          | Its module + DI model maps directly onto the layering above, with no custom wiring.           | —                                                         |
-| Next.js App Router          | Server Components reduce shipped JavaScript; streaming suits slow AI responses.               | —                                                         |
-| Tailwind v4, CSS-first      | Tokens in CSS mean themes are data; no JS config to keep in sync.                             | —                                                         |
-| Vitest, not Jest            | One runner across Node and browser-ish code; native ESM and TypeScript.                       | —                                                         |
-| ESLint 8 + eslintrc         | The full plugin matrix we need is stable there. Flat-config migration is scheduled (Phase 2). | Phase 2.                                                  |
-| Compiled internal packages  | NestJS consumes CommonJS `dist/` without a bundler; stable `.d.ts` for consumers.             | If the whole stack becomes ESM-native.                    |
-| No `any`, no escape hatches | Vendor JSON is untrusted input; `any` turns a parsing bug into a database bug.                | Never.                                                    |
+| Store             | Holds                                                                                    | Notes                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **PostgreSQL 17** | Organisations, users, projects, sites, pages, keywords, metrics, integrations, audit log | Every query scoped by `organisation_id`                        |
+| **Redis 7.4**     | Cache, rate-limit counters, job queue, distributed locks                                 | Treated as ephemeral — durable state never lives **only** here |
+
+Two stores, deliberately. A third is a decision requiring justification, not a
+default: each adds a backup strategy, a failure mode, a monitoring surface and an
+on-call runbook. Details: [`database.md`](./database.md).
+
+---
+
+## 8. Cross-cutting concerns
+
+Each is owned by exactly one document. This table is the index; do not duplicate
+the detail here.
+
+| Concern       | Rule in one line                                                                         | Owner                                        |
+| ------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Configuration | Parsed and validated once at startup; a failure exits non-zero listing **every** problem | [`security.md`](./security.md)               |
+| Logging       | Structured JSON, correlated by `requestId`/`tenantId`, redacted by policy                | [`logging.md`](./logging.md)                 |
+| Errors        | Expected failures are `Result` values; exceptions are for the genuinely exceptional      | [`error-handling.md`](./error-handling.md)   |
+| Secrets       | Connector tokens AES-256-GCM at rest, decrypted only at the point of use                 | [`security.md`](./security.md)               |
+| Idempotency   | Every job with an external side effect carries an idempotency key                        | [`api-guidelines.md`](./api-guidelines.md)   |
+| Authorisation | Code checks **permissions**, never roles                                                 | [`authentication.md`](./authentication.md)   |
+| AI providers  | Behind a capability-negotiated port; a vendor swap never reaches a use case              | [`ai-architecture.md`](./ai-architecture.md) |
+| Observability | Traces span dashboard → api → worker → vendor                                            | [`monitoring.md`](./monitoring.md)           |
+
+---
+
+## 9. Architectural decisions
+
+Recorded with their trade-offs, so a future reader can tell a decision from an
+accident.
+
+| #   | Decision                                             | Why                                                                                                                           | What we gave up                                                  | Revisit when                                       |
+| --- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
+| A1  | **Monorepo** (pnpm + Turborepo)                      | Three apps share types, config and validation; separate repos mean versioned duplication and constant drift                   | Independent release cadence per app                              | Release cadences genuinely diverge                 |
+| A2  | **Separate worker process from day one**             | Vendor and LLM latency is seconds to minutes; in-request execution couples user latency to vendors and blocks scaling         | One more process to deploy and monitor                           | Never                                              |
+| A3  | **NestJS for the API**                               | Its module + DI model maps directly onto the layering, with no custom wiring; DI is what makes port substitution practical    | Some framework ceremony                                          | —                                                  |
+| A4  | **Next.js App Router, Server Components by default** | Less shipped JavaScript; streaming suits slow AI responses                                                                    | A steeper mental model for the client/server boundary            | —                                                  |
+| A5  | **Configuration only via `@lookup-ai/config`**       | Unvalidated `process.env` is how a missing credential becomes a customer-facing outage                                        | Slight indirection; one documented exception for `NEXT_PUBLIC_*` | Never                                              |
+| A6  | **Logging behind a port**                            | Logging touches every layer, including domain; a concrete logger there can never be shed                                      | An interface to maintain                                         | Never                                              |
+| A7  | **`Result<T, E>` for expected failures**             | Rate limits, expired tokens and malformed vendor payloads are control flow, not exceptions; the compiler then forces handling | More verbose than throwing                                       | Never                                              |
+| A8  | **Two datastores only**                              | Postgres for truth, Redis for ephemeral state; a third store multiplies operational surface                                   | Some workloads (search, timeseries) will be less than ideal      | A workload demonstrably cannot be served by either |
+| A9  | **Strict TypeScript, no escape hatches**             | Vendor JSON is untrusted input; `any` turns a parsing bug into a database bug                                                 | Friction with loosely-typed libraries                            | Never                                              |
+| A10 | **Compiled internal packages, JIT for `ui`**         | Nest consumes CJS `dist/` with no bundler; `ui` ships source so Tailwind sees classes                                         | Two mental models for packages                                   | The whole stack becomes ESM-native                 |
+| A11 | **ESLint 8 + `.eslintrc.cjs`**                       | The full plugin matrix we need is stable there                                                                                | **ESLint 8 is end-of-life** — an accepted, dated risk            | Migration due **2026-09-30** (roadmap Phase 2)     |
+| A12 | **Draft-first writes to customer systems**           | The platform edits real content and real repositories; silent writes are unacceptable                                         | Slower "automation" story                                        | Never                                              |
+
+---
+
+## 10. What Phase 1 does _not_ decide
+
+Called out so silence is not read as approval:
+
+- **ORM choice** (Prisma vs. Drizzle) — Phase 3, with a written decision record.
+- **PostgreSQL collation** — an open **one-way door**; must be resolved before the
+  first migration. See [`database.md`](./database.md#2-collation--open-decision).
+- **Queue library** — BullMQ is the presumption, confirmed in Phase 5.
+- **Hosting platform** — Phase 19. [`deployment.md`](./deployment.md) is written
+  to be platform-agnostic.
+
+---
+
+## 11. Related documents
+
+| Document                                                                                                 | Covers                                 |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| [`coding-standards.md`](./coding-standards.md)                                                           | TypeScript rules and their enforcement |
+| [`naming-conventions.md`](./naming-conventions.md)                                                       | Names for every artefact in the system |
+| [`api-guidelines.md`](./api-guidelines.md)                                                               | HTTP surface conventions               |
+| [`connectors.md`](./connectors.md)                                                                       | The integration framework              |
+| [`ai-architecture.md`](./ai-architecture.md) · [`prompts.md`](./prompts.md)                              | The AI layer                           |
+| [`authentication.md`](./authentication.md) · [`security.md`](./security.md)                              | Identity and hardening                 |
+| [`database.md`](./database.md)                                                                           | Schema and migration conventions       |
+| [`ui-guidelines.md`](./ui-guidelines.md) · [`accessibility.md`](./accessibility.md)                      | The front end                          |
+| [`logging.md`](./logging.md) · [`monitoring.md`](./monitoring.md) · [`performance.md`](./performance.md) | Operability                            |
+| [`testing.md`](./testing.md) · [`definition-of-done.md`](./definition-of-done.md)                        | Quality gates                          |
+| [`branching-strategy.md`](./branching-strategy.md) · [`deployment.md`](./deployment.md)                  | Delivery                               |
+| [`roadmap.md`](./roadmap.md)                                                                             | Phase sequence 0 → 20                  |

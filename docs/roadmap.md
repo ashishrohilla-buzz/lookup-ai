@@ -51,10 +51,36 @@ following the README without asking anyone a question.
 
 ---
 
-## Phase 1 — Configuration, logging & observability baseline
+## Phase 1 — Architecture & Standards, then the configuration/logging baseline
+
+Phase 1 has **two parts, in order**. The standards are written first because they
+are the design authority the implementation follows — and because they are the
+cheapest thing to get right before any of it exists.
+
+### Part A — Architecture & Standards ✅ **Complete**
+
+**Goal:** decide and record how this platform is built, before there is code to
+argue with.
+
+Twenty documents in [`docs/`](./README.md) covering architecture, coding
+standards, security, API design, connectors, logging, error handling, testing,
+deployment, prompts, AI architecture, authentication, database, UI, naming,
+performance, monitoring, accessibility, branching and this definition of done.
+
+Each is authoritative for its area, internally cross-referenced, and states
+explicitly what does **not** exist yet so silence is never read as approval.
+
+**Done when:** every document exists, is internally consistent, and records its
+decisions _with trade-offs_ rather than only conclusions. ✅
+
+### Part B — Configuration, logging & observability baseline
 
 **Goal:** every process validates its configuration at startup and emits
 structured, correlated, redacted logs.
+
+Specified by [`security.md`](./security.md#3-configuration-and-secrets),
+[`logging.md`](./logging.md), [`error-handling.md`](./error-handling.md) and
+[`monitoring.md`](./monitoring.md#12-phase-1-minimum).
 
 **Milestones**
 

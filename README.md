@@ -13,12 +13,13 @@
 </div>
 
 > [!IMPORTANT]
-> **This repository is at Phase 0 — Foundation.**
-> It contains the project structure, configuration, tooling, quality gates and
-> documentation, and **no business logic**: no API endpoints, no authentication,
-> no connectors and no dashboard screens. That is the deliverable, not an
-> omission. See [`docs/roadmap.md`](./docs/roadmap.md) for what each later phase
-> adds.
+> **This repository is at Phase 1 — Architecture & Standards.**
+> Phase 0 delivered the structure, configuration, tooling and quality gates.
+> Phase 1 Part A has now defined the engineering standards
+> ([`docs/`](./docs/README.md)). There is still **no business logic**: no API
+> endpoints, no authentication, no connectors and no dashboard screens. That is the
+> deliverable, not an omission — see [`docs/roadmap.md`](./docs/roadmap.md) for
+> what each phase adds.
 
 ---
 
@@ -207,6 +208,21 @@ domain logic testable without booting a framework, a database or a browser.
 | Strict TypeScript with no escape hatches      | `any` in an integration layer means unvalidated vendor JSON reaching the database. `noUncheckedIndexedAccess` catches the rest.               |
 
 Longer form: [`docs/architecture.md`](./docs/architecture.md).
+
+### Engineering standards
+
+Twenty authoritative documents cover how this platform is built. Index and reading
+paths: **[`docs/README.md`](./docs/README.md)**.
+
+| Area        | Documents                                                                                                                                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Foundations | [architecture](./docs/architecture.md) · [coding standards](./docs/coding-standards.md) · [naming conventions](./docs/naming-conventions.md)                                                                                                                                           |
+| Building    | [API](./docs/api-guidelines.md) · [errors](./docs/error-handling.md) · [database](./docs/database.md) · [connectors](./docs/connectors.md) · [AI](./docs/ai-architecture.md) · [prompts](./docs/prompts.md) · [UI](./docs/ui-guidelines.md) · [accessibility](./docs/accessibility.md) |
+| Operating   | [security](./docs/security.md) · [authentication](./docs/authentication.md) · [logging](./docs/logging.md) · [monitoring](./docs/monitoring.md) · [performance](./docs/performance.md) · [deployment](./docs/deployment.md)                                                            |
+| Working     | [testing](./docs/testing.md) · [branching](./docs/branching-strategy.md) · [definition of done](./docs/definition-of-done.md)                                                                                                                                                          |
+
+Most of what they specify is **not yet implemented** — each document states which
+phase delivers it, so a specification is never mistaken for a description.
 
 ---
 
@@ -507,29 +523,30 @@ privately so a fix can ship before disclosure.
 Twenty-one phases, each shippable on its own. Full milestone detail is in
 [`docs/roadmap.md`](./docs/roadmap.md).
 
-| Phase | Milestone                                      | Status          |
-| ----- | ---------------------------------------------- | --------------- |
-| **0** | **Foundation** — structure, tooling, standards | **✅ Complete** |
-| 1     | Configuration, logging, observability baseline | Next            |
-| 2     | Authentication & authorisation                 | Planned         |
-| 3     | Data model & migrations                        | Planned         |
-| 4     | Dashboard shell & design system                | Planned         |
-| 5     | Job queue & scheduling                         | Planned         |
-| 6     | Connector framework                            | Planned         |
-| 7     | Google Search Console & GA4                    | Planned         |
-| 8     | AI orchestration layer                         | Planned         |
-| 9     | WordPress connector                            | Planned         |
-| 10    | GitHub connector                               | Planned         |
-| 11    | Jira connector                                 | Planned         |
-| 12    | Semrush & Microsoft Clarity                    | Planned         |
-| 13    | Calendars (Google & Outlook)                   | Planned         |
-| 14    | Technical SEO audit engine                     | Planned         |
-| 15    | Content intelligence                           | Planned         |
-| 16    | Reporting & exports                            | Planned         |
-| 17    | Automation & agent workflows                   | Planned         |
-| 18    | Observability & SLOs                           | Planned         |
-| 19    | Deployment & infrastructure                    | Planned         |
-| 20    | Multi-tenancy, billing & GA                    | Planned         |
+| Phase  | Milestone                                                  | Status          |
+| ------ | ---------------------------------------------------------- | --------------- |
+| **0**  | **Foundation** — structure, tooling, quality gates         | **✅ Complete** |
+| **1a** | **Architecture & Standards** — the 20 documents in `docs/` | **✅ Complete** |
+| 1b     | Configuration, logging, observability baseline             | Next            |
+| 2      | Authentication & authorisation                             | Planned         |
+| 3      | Data model & migrations                                    | Planned         |
+| 4      | Dashboard shell & design system                            | Planned         |
+| 5      | Job queue & scheduling                                     | Planned         |
+| 6      | Connector framework                                        | Planned         |
+| 7      | Google Search Console & GA4                                | Planned         |
+| 8      | AI orchestration layer                                     | Planned         |
+| 9      | WordPress connector                                        | Planned         |
+| 10     | GitHub connector                                           | Planned         |
+| 11     | Jira connector                                             | Planned         |
+| 12     | Semrush & Microsoft Clarity                                | Planned         |
+| 13     | Calendars (Google & Outlook)                               | Planned         |
+| 14     | Technical SEO audit engine                                 | Planned         |
+| 15     | Content intelligence                                       | Planned         |
+| 16     | Reporting & exports                                        | Planned         |
+| 17     | Automation & agent workflows                               | Planned         |
+| 18     | Observability & SLOs                                       | Planned         |
+| 19     | Deployment & infrastructure                                | Planned         |
+| 20     | Multi-tenancy, billing & GA                                | Planned         |
 
 ---
 

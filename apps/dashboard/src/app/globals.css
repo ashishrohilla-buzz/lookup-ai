@@ -1,0 +1,118 @@
+/**
+ * =============================================================================
+ * Global stylesheet — Tailwind CSS v4 entry point
+ * =============================================================================
+ * Tailwind v4 is configured in CSS, not JavaScript. `@theme` declares the design
+ * tokens, and Tailwind generates the matching utilities (`bg-surface`,
+ * `text-brand-600`, ...) plus CSS custom properties for runtime use.
+ *
+ * Phase 0 defines only the primitives every future screen needs: a neutral
+ * scale, one brand ramp, semantic surface/text tokens, and dark mode. Component
+ * styles belong in `packages/ui`, never here.
+ * =============================================================================
+ */
+
+@import 'tailwindcss';
+
+/* Enable class-based dark mode (`<html class="dark">`) in addition to the OS
+   preference, so the dashboard can offer an explicit theme switch later. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* --- Typography ---------------------------------------------------------- */
+  /* `--font-sans` is wired to the next/font variable set in layout.tsx, with a
+     system stack as the fallback so text never renders in a serif default. */
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Menlo, monospace;
+
+  /* --- Brand ramp ---------------------------------------------------------- */
+  /* A single hue, generated as a full 50–950 ramp so components can rely on
+     consistent contrast steps instead of one-off hex values. */
+  --color-brand-50: oklch(0.977 0.014 254);
+  --color-brand-100: oklch(0.945 0.03 254);
+  --color-brand-200: oklch(0.895 0.058 254);
+  --color-brand-300: oklch(0.822 0.096 254);
+  --color-brand-400: oklch(0.72 0.14 254);
+  --color-brand-500: oklch(0.63 0.18 254);
+  --color-brand-600: oklch(0.55 0.196 254);
+  --color-brand-700: oklch(0.47 0.176 254);
+  --color-brand-800: oklch(0.4 0.146 254);
+  --color-brand-900: oklch(0.34 0.114 254);
+  --color-brand-950: oklch(0.24 0.08 254);
+
+  /* --- Semantic tokens ----------------------------------------------------- */
+  /* Components reference these, never raw palette values, so a rebrand or a new
+     theme is a token change rather than a find-and-replace across the codebase. */
+  --color-surface: var(--color-white);
+  --color-surface-muted: oklch(0.97 0.002 260);
+  --color-border-subtle: oklch(0.92 0.004 260);
+  --color-content: oklch(0.22 0.01 260);
+  --color-content-muted: oklch(0.52 0.012 260);
+
+  /* Brand colour used as TEXT. This must be a semantic token rather than a raw
+     palette step, because the step that passes WCAG AA differs per theme:
+     brand-600 measures 4.87:1 on the light surface but only 3.86:1 on the dark
+     one — a real AA failure. Light mode therefore uses brand-700 (6.83:1) and
+     dark mode brand-400 (7.58:1). Components write `text-accent` and stay
+     correct in both themes; `text-brand-600` would not. */
+  --color-accent: var(--color-brand-700);
+
+  /* --- Motion -------------------------------------------------------------- */
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Dark theme: re-point the semantic tokens only. Utilities and components need
+   no dark: variants for colour, because they consume the semantic layer. */
+@layer base {
+  .dark {
+    --color-surface: oklch(0.18 0.008 260);
+    --color-surface-muted: oklch(0.23 0.01 260);
+    --color-border-subtle: oklch(0.31 0.012 260);
+    --color-content: oklch(0.96 0.003 260);
+    --color-content-muted: oklch(0.71 0.012 260);
+    /* Lighter brand step so accent text keeps its AA contrast on a dark
+       surface — see the note in @theme above. */
+    --color-accent: var(--color-brand-400);
+  }
+
+  /* Respect the OS preference until an explicit choice is stored. */
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) {
+      --color-surface: oklch(0.18 0.008 260);
+      --color-surface-muted: oklch(0.23 0.01 260);
+      --color-border-subtle: oklch(0.31 0.012 260);
+      --color-content: oklch(0.96 0.003 260);
+      --color-content-muted: oklch(0.71 0.012 260);
+      --color-accent: var(--color-brand-400);
+    }
+  }
+
+  html {
+    /* Smooth in-page navigation, but never for users who ask for less motion. */
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-content);
+    font-family: var(--font-sans);
+    /* Improves rendering of light text on dark backgrounds. */
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* A visible, consistent focus ring is an accessibility requirement, not a
+     stylistic choice. Only shown for keyboard/programmatic focus. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+}

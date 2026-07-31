@@ -1,0 +1,85 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "stream",
+
+  // ---------------------------------------------------------------------------
+  // Global cache inputs
+  // ---------------------------------------------------------------------------
+  // Changing any of these files must invalidate *every* task hash, because they
+  // can alter the output of any workspace (compiler options, lint rules, ...).
+  // ---------------------------------------------------------------------------
+  "globalDependencies": [
+    "tsconfig.base.json",
+    ".eslintrc.cjs",
+    ".prettierrc",
+    ".npmrc",
+    "pnpm-workspace.yaml",
+    ".env"
+  ],
+
+  // Environment variables that participate in the cache key. Anything that can
+  // change build output MUST be listed, otherwise Turborepo will happily serve
+  // a cached artefact built against a different configuration.
+  "globalEnv": ["NODE_ENV", "NEXT_PUBLIC_*"],
+
+  // Variables that are forwarded to tasks but deliberately excluded from the
+  // hash (they never change output, only diagnostics/credentials).
+  "globalPassThroughEnv": ["CI", "GITHUB_ACTIONS", "TURBO_TOKEN", "TURBO_TEAM", "DOCKER_HOST"],
+
+  "tasks": {
+    // Compile a workspace *after* all of its internal dependencies are built.
+    // `^build` = "the build task of every dependency", which is what makes the
+    // packages/* -> apps/* ordering automatic.
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx", "!README.md"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+
+    // Long-running dev servers: never cached, never terminated by Turborepo.
+    // Internal packages are built once up-front so app dev servers can resolve
+    // their type declarations immediately.
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+
+    // Type checking depends on dependency *builds* because packages publish
+    // `.d.ts` files from dist/ — without this the first run of a clean clone
+    // fails with "cannot find module '@lookup-ai/...'".
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+
+    "lint": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+
+    "lint:fix": {
+      "cache": false,
+      "outputs": []
+    },
+
+    // No declared outputs: the plain `test` task only reports pass/fail. Claiming
+    // `coverage/**` here would make Turborepo warn on every package that has not
+    // been asked to produce a report. Coverage gets its own task, with its own
+    // outputs, when a threshold is introduced.
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+
+    "test:watch": {
+      "cache": false,
+      "persistent": true
+    },
+
+    // Destructive housekeeping — must never be served from cache.
+    "clean": {
+      "cache": false
+    }
+  }
+}

@@ -1,0 +1,64 @@
+name: ✨ Feature request
+description: Propose a capability or an improvement.
+title: "feat: "
+labels: ["enhancement", "needs-triage"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: check [`docs/roadmap.md`](../../docs/roadmap.md). If this is
+        already a planned phase, comment on the tracking issue instead of opening
+        a new one.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve
+      description: |
+        Describe the problem, not the solution. "I cannot tell which pages lost
+        traffic after a deploy" is actionable; "add a chart" is not.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Including doing nothing. YAGNI is a valid outcome.
+
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Which roadmap phase does this belong to
+      description: See docs/roadmap.md. Pick "Not on the roadmap" if it does not fit one.
+      options:
+        - Phase 1 — Configuration, logging & observability
+        - Phase 2 — Authentication & authorisation
+        - Phase 3 — Data model & migrations
+        - Phase 4 — Dashboard shell & design system
+        - Phase 5 — Job queue & scheduling
+        - Phase 6 — Connector framework
+        - Phase 7–13 — A specific integration
+        - Phase 14–17 — Audit, content, reporting, automation
+        - Phase 18–20 — Observability, deployment, multi-tenancy
+        - Not on the roadmap
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and the roadmap for this
+          required: true
+        - label: This describes a user problem, not just an implementation preference
+          required: true

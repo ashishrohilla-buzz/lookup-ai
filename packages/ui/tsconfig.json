@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Runs in the browser as well as during server rendering.
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+
+    // `react-jsx` (the automatic runtime) rather than `preserve`: this package is
+    // type-checked in isolation, so TypeScript needs to understand JSX on its
+    // own. The consuming app re-transpiles the source anyway.
+    "jsx": "react-jsx",
+
+    // Bundler resolution — the consumer (Next.js/Turbopack) resolves modules.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+
+    // No emit: this is a just-in-time package. It ships TypeScript source and
+    // the app compiles it, so `tsc` here is purely a type checker.
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

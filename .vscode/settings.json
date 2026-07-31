@@ -1,0 +1,142 @@
+{
+  // ===========================================================================
+  // Lookup AI — shared workspace settings (committed on purpose)
+  // ===========================================================================
+  // These settings make every editor behave the same way the CI pipeline does:
+  // Prettier formats, ESLint fixes, imports are organised. A contributor should
+  // never be able to produce a diff that CI then rejects on formatting.
+  // Machine-specific preferences belong in your USER settings, not here.
+  // ===========================================================================
+
+  // --- Formatting ------------------------------------------------------------
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "editor.formatOnPaste": false,
+  "editor.formatOnSaveMode": "file",
+  // Prettier must read the repo config; never fall back to editor defaults.
+  "prettier.requireConfig": true,
+  "prettier.useEditorConfig": true,
+
+  // --- Code actions on save --------------------------------------------------
+  // "explicit" (not `true`) so the actions run on an explicit save only —
+  // auto-save would otherwise reorganise imports mid-keystroke.
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit",
+    "source.organizeImports": "never", // owned by ESLint's import/order rule
+    "source.removeUnusedImports": "explicit"
+  },
+
+  // --- ESLint ----------------------------------------------------------------
+  "eslint.enable": true,
+  "eslint.useFlatConfig": false, // repo uses the .eslintrc.cjs format — see that file
+  "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
+  // Each workspace owns its own tsconfig/plugins, so the ESLint server is
+  // started per workspace folder rather than once at the repo root.
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "eslint.run": "onType",
+  "eslint.problems.shortenToSingleLine": false,
+
+  // --- TypeScript ------------------------------------------------------------
+  // Always use the repo's compiler, never the one bundled with VS Code, so
+  // editor diagnostics match `pnpm typecheck` exactly.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "typescript.preferences.importModuleSpecifier": "non-relative",
+  "typescript.preferences.preferTypeOnlyAutoImports": true,
+  "typescript.updateImportsOnFileMove.enabled": "always",
+  "typescript.suggest.autoImports": true,
+  "typescript.inlayHints.parameterNames.enabled": "literals",
+  "typescript.inlayHints.functionLikeReturnTypes.enabled": true,
+  "javascript.updateImportsOnFileMove.enabled": "always",
+  // Surface unused/unreachable code visually instead of only at build time.
+  "editor.showUnused": true,
+
+  // --- Language-specific formatters -----------------------------------------
+  "[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[typescriptreact]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[javascript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[jsonc]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[markdown]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.wordWrap": "on",
+    // Markdown uses trailing double-space as a hard break.
+    "files.trimTrailingWhitespace": false
+  },
+  "[yaml]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[css]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[dockerfile]": { "editor.defaultFormatter": "ms-azuretools.vscode-docker" },
+  "[dotenv]": { "editor.formatOnSave": false },
+
+  // --- Files -----------------------------------------------------------------
+  "files.eol": "\n",
+  "files.encoding": "utf8",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "files.trimFinalNewlines": true,
+  // Treat the env template as an env file so secrets are not syntax-mangled.
+  "files.associations": {
+    ".env.example": "dotenv",
+    "*.css": "tailwindcss",
+    ".eslintrc.cjs": "javascript"
+  },
+  // Hide generated noise from the explorer, but never from search results that
+  // matter (see search.exclude below for the deliberate difference).
+  "files.exclude": {
+    "**/.turbo": true,
+    "**/*.tsbuildinfo": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/.next/**": true,
+    "**/.turbo/**": true,
+    "**/dist/**": true,
+    "**/coverage/**": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/pnpm-lock.yaml": true,
+    "**/dist": true,
+    "**/.next": true,
+    "**/.turbo": true,
+    "**/coverage": true
+  },
+
+  // --- Editor ergonomics -----------------------------------------------------
+  // Ruler matches Prettier's printWidth so wrapping is visible while typing.
+  "editor.rulers": [100],
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  "editor.bracketPairColorization.enabled": true,
+  "editor.guides.bracketPairs": "active",
+  "editor.linkedEditing": true,
+  "editor.stickyScroll.enabled": true,
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "package.json": "pnpm-lock.yaml, pnpm-workspace.yaml, .npmrc, turbo.json",
+    "tsconfig.json": "tsconfig.*.json, next-env.d.ts",
+    ".env.example": ".env, .env.*",
+    "README.md": "LICENSE, CONTRIBUTING.md, CHANGELOG.md"
+  },
+
+  // --- Git -------------------------------------------------------------------
+  "git.branchProtection": ["main", "develop"],
+  "git.inputValidationSubjectLength": 100,
+  "git.autofetch": true,
+
+  // --- Tailwind CSS ----------------------------------------------------------
+  // Tailwind v4 is configured in CSS (`@theme`), so the extension is pointed at
+  // the stylesheet rather than a JS config file.
+  "tailwindCSS.experimental.configFile": "apps/dashboard/src/app/globals.css",
+  "tailwindCSS.classAttributes": ["class", "className", "ngClass", "class:list"],
+  "css.validate": false, // Tailwind at-rules are not standard CSS
+
+  // --- Terminal / npm --------------------------------------------------------
+  "npm.packageManager": "pnpm",
+  "npm.exclude": "**/node_modules/**",
+  "typescript.tsc.autoDetect": "off",
+
+  // --- Telemetry -------------------------------------------------------------
+  "telemetry.telemetryLevel": "error"
+}

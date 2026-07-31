@@ -1,0 +1,69 @@
+# =============================================================================
+# Code owners — automatic reviewer assignment
+# =============================================================================
+# GitHub requests a review from the matching owner on every pull request that
+# touches these paths. Combined with a branch protection rule that requires
+# "Review from Code Owners", it makes review routing structural instead of
+# depending on whoever happens to notice the PR.
+#
+# ⚠ REPLACE-ME: every handle below is a PLACEHOLDER. Substitute real GitHub
+#   teams or usernames before enabling the branch protection rule. An unresolvable
+#   owner silently assigns nobody, which looks like coverage and provides none.
+#
+# Syntax: later matching rules WIN, so the most specific patterns go last.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Default owner for everything not matched below
+# -----------------------------------------------------------------------------
+*                           @REPLACE-ME/platform-team
+
+# -----------------------------------------------------------------------------
+# Build, tooling and dependency surface
+# -----------------------------------------------------------------------------
+# These files change the behaviour of every workspace at once, so they get a
+# dedicated owner rather than inheriting the default.
+/package.json               @REPLACE-ME/platform-leads
+/pnpm-lock.yaml             @REPLACE-ME/platform-leads
+/pnpm-workspace.yaml        @REPLACE-ME/platform-leads
+/turbo.json                 @REPLACE-ME/platform-leads
+/tsconfig.base.json         @REPLACE-ME/platform-leads
+/.eslintrc.cjs              @REPLACE-ME/platform-leads
+/.prettierrc                @REPLACE-ME/platform-leads
+/.npmrc                     @REPLACE-ME/platform-leads
+
+# -----------------------------------------------------------------------------
+# Security-sensitive paths — require a security reviewer
+# -----------------------------------------------------------------------------
+# CI has access to repository secrets, so a workflow change is a privilege
+# change. Auth and configuration contracts govern credential handling.
+/.github/                   @REPLACE-ME/platform-leads @REPLACE-ME/security
+/.github/workflows/         @REPLACE-ME/security
+/SECURITY.md                @REPLACE-ME/security
+/.env.example               @REPLACE-ME/security
+/packages/auth/             @REPLACE-ME/security
+/packages/config/           @REPLACE-ME/security
+/docker-compose.yml         @REPLACE-ME/platform-leads @REPLACE-ME/security
+
+# -----------------------------------------------------------------------------
+# Applications
+# -----------------------------------------------------------------------------
+/apps/api/                  @REPLACE-ME/backend-team
+/apps/worker/               @REPLACE-ME/backend-team
+/apps/dashboard/            @REPLACE-ME/frontend-team
+
+# -----------------------------------------------------------------------------
+# Shared packages
+# -----------------------------------------------------------------------------
+# `shared` is imported by every workspace: a breaking change there breaks
+# everything, so it is owned by the leads.
+/packages/shared/           @REPLACE-ME/platform-leads
+/packages/logger/           @REPLACE-ME/backend-team
+/packages/ui/               @REPLACE-ME/frontend-team
+
+# -----------------------------------------------------------------------------
+# Documentation
+# -----------------------------------------------------------------------------
+/docs/                      @REPLACE-ME/platform-team
+/README.md                  @REPLACE-ME/platform-team
+/CONTRIBUTING.md            @REPLACE-ME/platform-team

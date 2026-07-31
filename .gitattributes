@@ -1,0 +1,86 @@
+# =============================================================================
+# Git attributes — line endings and diff behaviour
+# =============================================================================
+# WHY THIS MUST EXIST FROM THE FIRST COMMIT
+#   Prettier is configured with `endOfLine: "lf"` and EditorConfig with
+#   `end_of_line = lf`. Without normalisation at the Git layer, a Windows
+#   checkout writes CRLF into the working tree, Prettier rewrites it to LF, and
+#   `format:check` then fails in CI while passing locally — or worse, a whole
+#   file shows as changed in a diff that contains no real change.
+#
+#   `text=auto eol=lf` makes Git store LF in the repository and check out LF on
+#   every platform, so the formatter, the editor and CI all agree.
+#
+#   Adding this file later does NOT retroactively fix files already committed
+#   with CRLF; it requires a `git add --renormalize .` sweep. Hence: first commit.
+# =============================================================================
+
+# Default: detect text, normalise to LF in the repository and on checkout.
+* text=auto eol=lf
+
+# -----------------------------------------------------------------------------
+# Explicit text files (belt and braces for the extensions we actually use)
+# -----------------------------------------------------------------------------
+*.ts        text eol=lf
+*.tsx       text eol=lf
+*.js        text eol=lf
+*.jsx       text eol=lf
+*.mjs       text eol=lf
+*.cjs       text eol=lf
+*.json      text eol=lf
+*.jsonc     text eol=lf
+*.md        text eol=lf
+*.css       text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.html      text eol=lf
+*.sql       text eol=lf
+*.env*      text eol=lf
+.gitignore  text eol=lf
+.npmrc      text eol=lf
+
+# Shell scripts and Git hooks MUST be LF: a CRLF shebang line makes the
+# interpreter unfindable and the script fails with a confusing "not found".
+*.sh        text eol=lf
+.husky/*    text eol=lf
+
+# -----------------------------------------------------------------------------
+# Binary files — never normalise, never diff
+# -----------------------------------------------------------------------------
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.webp      binary
+*.avif      binary
+*.woff      binary
+*.woff2     binary
+*.ttf       binary
+*.otf       binary
+*.eot       binary
+*.pdf       binary
+*.zip       binary
+*.gz        binary
+*.tgz       binary
+
+# -----------------------------------------------------------------------------
+# Generated files — collapse in diffs and exclude from language statistics
+# -----------------------------------------------------------------------------
+# `-diff` keeps a lockfile change from burying a real review under 5,000 lines.
+# `linguist-generated` stops GitHub attributing the repo's language to it.
+pnpm-lock.yaml    -diff linguist-generated
+*.tsbuildinfo     -diff linguist-generated
+
+# Documentation should not skew the language breakdown either.
+docs/**           linguist-documentation
+*.md              linguist-documentation
+
+# -----------------------------------------------------------------------------
+# Export hygiene — keep these out of `git archive` / source tarballs
+# -----------------------------------------------------------------------------
+.github/          export-ignore
+.vscode/          export-ignore
+.husky/           export-ignore
+.gitattributes    export-ignore
+.gitignore        export-ignore

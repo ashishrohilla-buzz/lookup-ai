@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // --- Browser + React overrides -------------------------------------------
+    // The base config targets Node; the dashboard also runs in the browser.
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+
+    // Next.js compiles with SWC/Turbopack, so TypeScript is used purely as a
+    // type checker here. `jsx: preserve` hands JSX to the bundler untouched.
+    "jsx": "preserve",
+    "noEmit": true,
+
+    // Bundler resolution (not NodeNext) because Next resolves modules itself
+    // and supports extensionless imports, `paths`, and package `exports`.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+
+    // The Next TypeScript plugin adds App Router-aware diagnostics (invalid
+    // server/client boundaries, bad route exports) directly in the editor.
+    "plugins": [{ "name": "next" }],
+
+    // Local alias only — cross-package imports use the published package name
+    // so the compiler sees the same module graph the bundler will.
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    // Next generates route type definitions here during `next build`/`dev`.
+    ".next/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", ".next", "dist", "coverage"]
+}

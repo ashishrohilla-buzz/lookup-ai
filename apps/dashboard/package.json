@@ -1,0 +1,40 @@
+{
+  "name": "@lookup-ai/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lookup AI dashboard — Next.js App Router front end (Phase 0: placeholder shell only).",
+  "license": "MIT",
+  "scripts": {
+    "//port": "--- Port comes from the PORT environment variable, which Next reads natively (default 3000). These scripts previously used `--port ${DASHBOARD_PORT:-3000}`, which only expanded because .npmrc enables pnpm's shell-emulator — under a plain `npm run`, a Docker CMD, or with that flag removed, Next received the literal string as a port. No shell-specific syntax here means the scripts work in every runner. ---",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "clean": "rimraf .next dist .turbo coverage *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@lookup-ai/config": "workspace:*",
+    "@lookup-ai/logger": "workspace:*",
+    "@lookup-ai/shared": "workspace:*",
+    "@lookup-ai/ui": "workspace:*",
+    "next": "^15.3.2",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.7",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-next": "^15.3.2",
+    "rimraf": "catalog:",
+    "tailwindcss": "^4.1.7",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

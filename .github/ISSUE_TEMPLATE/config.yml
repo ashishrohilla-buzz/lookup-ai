@@ -1,0 +1,12 @@
+# Disable free-form issues so every report arrives with the context needed to act
+# on it. The security link is a contact link rather than a template on purpose —
+# a vulnerability must never be filed as a public issue.
+blank_issues_enabled: false
+
+contact_links:
+  - name: 🔒 Report a security vulnerability
+    url: https://github.com/REPLACE-ME/lookup-ai/security/advisories/new
+    about: Never file a vulnerability as a public issue. Use private reporting — see SECURITY.md.
+  - name: 💬 Ask a question
+    url: https://github.com/REPLACE-ME/lookup-ai/discussions
+    about: For usage questions and design discussion, open a Discussion instead of an issue.

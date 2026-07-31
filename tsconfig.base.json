@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Lookup AI — base configuration",
+
+  // ---------------------------------------------------------------------------
+  // This file is the single source of truth for compiler behaviour. Every
+  // workspace `tsconfig.json` extends it and overrides only what is genuinely
+  // environment-specific (JSX for React, decorators for NestJS, ...).
+  // Never relax a strictness flag here — relax it locally, with a comment
+  // explaining why, so the exception is visible in review.
+  // ---------------------------------------------------------------------------
+  "compilerOptions": {
+    // --- Language target -----------------------------------------------------
+    // Node 20+ and every evergreen browser support ES2022 natively, so we ship
+    // modern output instead of paying the size/perf cost of down-levelling.
+    "target": "ES2022",
+    "lib": ["ES2023"],
+
+    // --- Module system -------------------------------------------------------
+    // "NodeNext" is the only setting that models Node's real dual CJS/ESM
+    // resolution, including `package.json#exports`. That is what lets NestJS
+    // (CommonJS) consume our internal packages without a bundler.
+    // apps/dashboard overrides this with ESNext/Bundler for Next.js.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+
+    // Guarantees every file can be transpiled in isolation (SWC, esbuild,
+    // Turbopack). Without it, single-file transpilers silently miscompile
+    // const enums and re-exported types.
+    "isolatedModules": true,
+
+    // --- Strictness (non-negotiable) -----------------------------------------
+    // `strict` implies noImplicitAny + strictNullChecks, but both are spelled
+    // out because they are explicit product requirements and must not silently
+    // disappear if `strict` is ever tampered with.
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
+    "useUnknownInCatchVariables": true,
+    "alwaysStrict": true,
+
+    // Beyond `strict`: these catch the classes of bug that actually reach
+    // production in data-integration code (undefined array/record access,
+    // forgotten switch breaks, silently overridden base members).
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+
+    // Dead code is a review smell, not a runtime error — but we fail the build
+    // on it so it never accumulates. ESLint's unused-imports rule auto-fixes.
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+
+    // --- Emit ----------------------------------------------------------------
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "removeComments": false,
+    "importHelpers": false,
+    "newLine": "lf",
+
+    // Incremental compilation: keeps warm `tsc` runs in the sub-second range,
+    // which is what makes `turbo run typecheck` viable as a pre-push gate.
+    "incremental": true,
+
+    // --- Interop / performance ----------------------------------------------
+    // We type-check our own code, not the entire dependency tree. Turning this
+    // off costs minutes per CI run for zero real defects caught.
+    "skipLibCheck": true,
+
+    // --- Path mapping --------------------------------------------------------
+    // `baseUrl` is required for `paths` to resolve. Cross-package imports are
+    // deliberately NOT aliased here: they resolve through the pnpm workspace
+    // symlink + each package's `exports` map, so the compiler sees exactly what
+    // Node will see at runtime. Each workspace declares its own local alias
+    // (`@/*` -> `./src/*`) in its own tsconfig.json.
+    "baseUrl": ".",
+    "paths": {}
+  },
+
+  "exclude": ["node_modules", "dist", "build", ".next", ".turbo", "coverage"]
+}

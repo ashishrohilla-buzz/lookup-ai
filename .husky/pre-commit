@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+# =============================================================================
+# pre-commit — fast, staged-files-only checks
+# =============================================================================
+# Deliberately cheap (target: < 5s). lint-staged runs ESLint --fix and Prettier
+# on the STAGED files only, then re-stages the result. Whole-repo type checking
+# happens in pre-push and in CI, because running it here would make committing
+# painful enough that people start using --no-verify.
+# =============================================================================
+
+set -e
+
+pnpm exec lint-staged

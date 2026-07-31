@@ -1,0 +1,80 @@
+{
+  "name": "lookup-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lookup AI — an AI-powered SEO & digital-intelligence platform. Monorepo root (Phase 0: Foundation).",
+  "keywords": ["ai", "seo", "monorepo", "turborepo", "nextjs", "nestjs", "typescript"],
+  "license": "MIT",
+  "author": "Lookup AI Contributors",
+  "type": "module",
+  "packageManager": "pnpm@10.11.0+sha512.6540583f41cc5f628eb3d9773ecee802f4f9ef9923cc45b69890fb47991d4b092964694ec3a4f738a420c918a333062c8b925d312f42e4f0c263eb603551f977",
+  "engines": {
+    "node": ">=20.11.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "//preinstall": "--- Guard rail: pnpm's isolated node_modules is what makes `import/no-extraneous-dependencies` meaningful and keeps phantom dependencies impossible. An accidental `npm install` or `yarn` would create a competing lockfile and a hoisted tree, silently voiding both. engine-strict and packageManager do not prevent that; this does. ---",
+    "preinstall": "npx --yes only-allow pnpm",
+    "//": "--- Primary developer entry points. All fan out through Turborepo so that task ---",
+    "// ": "--- graph, caching and dependency ordering are defined in exactly one place. ---",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint && pnpm run lint:root",
+    "lint:fix": "turbo run lint:fix && pnpm run lint:root --fix",
+    "//lint:root": "--- Root-level files live outside every workspace, so Turborepo never sees them. Linting them explicitly is what stops scripts/ and the config files from being the one unchecked corner of the repo. ---",
+    "lint:root": "eslint scripts .eslintrc.cjs commitlint.config.cjs vitest.shared.ts --ext .js,.cjs,.mjs,.ts --max-warnings=0",
+    "format": "prettier --write . --cache --cache-location node_modules/.cache/prettier/.prettier-cache",
+    "format:check": "prettier --check . --cache --cache-location node_modules/.cache/prettier/.prettier-cache",
+    "test": "turbo run test",
+    "test:watch": "turbo run test:watch",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean --continue && node scripts/clean.mjs",
+    "prepare": "node scripts/prepare-husky.mjs",
+    "//env": "--- Local environment helpers. Never commit a real .env file. ---",
+    "env:check": "node scripts/check-env.mjs",
+    "env:init": "node scripts/check-env.mjs --init",
+    "//env:check:template": "--- Template-only variant used by CI, where no .env exists. A dedicated script avoids relying on `--` argument forwarding through the package manager. ---",
+    "env:check:template": "node scripts/check-env.mjs --template-only",
+    "//infra": "--- Local infrastructure (PostgreSQL + Redis) via Docker Compose. ---",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:reset": "docker compose down --volumes && docker compose up -d",
+    "infra:logs": "docker compose logs -f",
+    "//ci": "--- Single command that mirrors the GitHub Actions pipeline exactly. ---",
+    "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "@types/node": "catalog:",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-import-resolver-typescript": "^3.10.1",
+    "eslint-plugin-import": "^2.31.0",
+    "eslint-plugin-promise": "^7.2.1",
+    "eslint-plugin-security": "^3.0.1",
+    "eslint-plugin-unused-imports": "^3.2.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "catalog:",
+    "rimraf": "catalog:",
+    "turbo": "^2.5.3",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}": ["eslint --fix --max-warnings=0", "prettier --write"],
+    "*.{json,jsonc,md,mdx,yml,yaml,css}": ["prettier --write"]
+  },
+  "pnpm": {
+    "//overrides-policy": "--- Forced resolutions for TRANSITIVE advisories with no direct-dependency fix. Every entry cites its advisory and MUST be deleted once upstream ships the fix, or this block decays into unexplained pins. Comment keys must NOT go inside `overrides` — pnpm parses every key there as a package selector and fails the install. Verified: `pnpm audit --audit-level high --prod` exits 0. ---",
+    "overrides": {
+      "postcss@<8.5.18": ">=8.5.18",
+      "sharp@<0.35.0": ">=0.35.0"
+    },
+    "//accepted-risk": "--- brace-expansion GHSA-mh99-v99m-4gvg (ReDoS, high) is KNOWINGLY UNFIXED. Its advisory range is `<=5.0.7` across every major with no backport, so the only satisfying version is >=5.0.8 — which minimatch@3 (pulled in by ESLint 8) cannot use, as it requires the 1.x API. Overriding anyway would risk silent glob-matching breakage, i.e. files quietly not being linted. Exposure is dev-tree only and the regex input is our own ESLint config, never attacker-controlled. The real fix is the ESLint 9 / flat-config migration (docs/roadmap.md, Phase 2), which drops minimatch@3 entirely. CI reports it non-blocking so it cannot be forgotten. ---"
+  }
+}

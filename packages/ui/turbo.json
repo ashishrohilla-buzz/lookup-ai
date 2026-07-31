@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  // Workspace-level override, merged on top of the root turbo.json.
+  "extends": ["//"],
+  "tasks": {
+    // This is a just-in-time package: it ships TypeScript source and the
+    // consuming app transpiles it, so `build` is a type check with NO emitted
+    // artefacts. Declaring empty outputs tells Turborepo that is intentional
+    // rather than a misconfiguration, which keeps build logs free of a
+    // "no output files found" warning on every run.
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    }
+  }
+}

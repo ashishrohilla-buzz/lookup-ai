@@ -1,0 +1,42 @@
+{
+  "name": "@lookup-ai/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared React component library for Lookup AI (Phase 0: one placeholder component).",
+  "license": "MIT",
+  "//exports": "Just-in-time package: TypeScript source is exported directly and transpiled by the consuming app (see `transpilePackages` in apps/dashboard/next.config.mjs). This keeps the design system's Tailwind classes visible to the consumer's CSS scanner and avoids a build step that would strip 'use client' directives.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "clean": "rimraf .turbo coverage *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@lookup-ai/shared": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "rimraf": "catalog:",
+    "tailwindcss": "^4.1.7",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

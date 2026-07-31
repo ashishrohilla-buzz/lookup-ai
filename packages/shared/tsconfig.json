@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    // NOTE: no `rootDir` here. This config never emits (`typecheck` runs it with
+    // --noEmit), and a rootDir would reject `vitest.config.ts`, which lives
+    // beside package.json rather than under src/. Emit-time rootDir is set in
+    // tsconfig.build.json, where it actually matters.
+
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  // This config is what the editor, ESLint (type-aware rules) and `typecheck`
+  // use, so it INCLUDES test files AND the Vitest config — otherwise
+  // type-aware linting fails on any file no tsconfig claims. `tsconfig.build.json`
+  // narrows the same options for emit, keeping both out of dist/.
+  "include": ["src/**/*.ts", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

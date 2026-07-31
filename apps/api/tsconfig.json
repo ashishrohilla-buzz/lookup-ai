@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.base.json",
+  // NOTE ON nest-cli.json
+  // The Nest CLI reads its config with a strict `JSON.parse`, so — unlike this
+  // file, turbo.json and the VS Code settings — it cannot contain comments. Its
+  // two non-obvious settings are therefore explained here:
+  //   * `builder: "tsc"`  — plain tsc, not SWC, because decorator metadata
+  //     emission is the feature Nest's DI depends on and tsc is its reference
+  //     implementation. Revisit only with a measured build-time problem.
+  //   * `deleteOutDir: true` — stale output for a renamed or deleted module must
+  //     never survive in dist/ and get loaded at runtime.
+  //   * `tsConfigPath: "tsconfig.build.json"` — emit is driven by a separate
+  //     config so it does not share an incremental fingerprint with the
+  //     `--noEmit` type-check pass. See tsconfig.build.json for why.
+  //
+  // This config is what the editor, ESLint and `pnpm typecheck` use.
+  "compilerOptions": {
+    // --- NestJS requirements --------------------------------------------------
+    // Nest's dependency injection is built on the legacy (TC39 stage-2)
+    // decorator semantics plus `design:*` metadata emission. Both flags are
+    // mandatory: without `emitDecoratorMetadata`, constructor injection by type
+    // silently stops working.
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+
+    // Nest 11 still ships CommonJS. `module: NodeNext` + `"type": "commonjs"` in
+    // package.json produces CJS output while giving us modern resolution that
+    // understands the `exports` maps of our internal packages.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    // --- Emit -----------------------------------------------------------------
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "declaration": false, // an application is not consumed as a library
+    "declarationMap": false,
+    "sourceMap": true,
+
+    // --- Deliberate, documented relaxation ------------------------------------
+    // Nest injects properties via decorators after construction, which the
+    // compiler cannot see. This is the ONLY strictness flag the API relaxes.
+    "strictPropertyInitialization": false,
+
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

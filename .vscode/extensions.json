@@ -1,0 +1,45 @@
+{
+  // ===========================================================================
+  // Recommended extensions
+  // ===========================================================================
+  // VS Code prompts contributors to install these on first open. The list is
+  // deliberately short: only tooling that the repo's standards actually depend
+  // on (formatting, linting, types, infra) plus a few high-signal helpers.
+  // ===========================================================================
+  "recommendations": [
+    // --- Required for the enforced standards in .vscode/settings.json --------
+    "esbenp.prettier-vscode", // formatter of record
+    "dbaeumer.vscode-eslint", // lint + autofix on save
+    "editorconfig.editorconfig", // whitespace rules for non-Prettier files
+
+    // --- Framework & styling -------------------------------------------------
+    "bradlc.vscode-tailwindcss", // Tailwind class IntelliSense & linting
+    "christian-kohler.path-intellisense",
+    "formulahendry.auto-rename-tag",
+
+    // --- Monorepo / infrastructure -------------------------------------------
+    "ms-azuretools.vscode-docker", // Compose + image tooling
+    "redhat.vscode-yaml", // schema validation for CI workflows
+    "github.vscode-github-actions", // workflow authoring & run inspection
+    "mikestead.dotenv", // .env syntax highlighting
+
+    // --- Database / cache clients (optional but commonly needed) --------------
+    "ms-ossdata.vscode-pgsql",
+
+    // --- Quality of life -----------------------------------------------------
+    "streetsidesoftware.code-spell-checker", // catches typos in docs & identifiers
+    "usernamehw.errorlens", // inline diagnostics
+    "eamodio.gitlens",
+    "vitest.explorer", // run/debug tests from the editor
+    "yoavbls.pretty-ts-errors", // readable TypeScript errors
+    "anthropic.claude-code"
+  ],
+
+  // Extensions that conflict with the repo's toolchain. VS Code warns if these
+  // are installed and enabled for this workspace.
+  "unwantedRecommendations": [
+    "hookyqr.beautify", // competes with Prettier
+    "ms-vscode.vscode-typescript-tslint-plugin", // TSLint is deprecated
+    "dsznajder.es7-react-js-snippets" // snippets predate React 19 conventions
+  ]
+}

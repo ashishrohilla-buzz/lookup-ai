@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Pure Node process — no DOM, no JSX, no decorators (yet). When the queue
+    // library lands in Phase 5 and needs decorators, enable them here rather
+    // than in the shared base config.
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "declaration": false, // an application, not a library
+    "declarationMap": false,
+    "sourceMap": true,
+
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}

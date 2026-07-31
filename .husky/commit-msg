@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+# =============================================================================
+# commit-msg — enforce Conventional Commits
+# =============================================================================
+# Validated locally as well as in CI so that a contributor finds out before the
+# commit exists, not after opening a pull request. Rules: commitlint.config.cjs
+# =============================================================================
+
+set -e
+
+pnpm exec commitlint --edit "$1"

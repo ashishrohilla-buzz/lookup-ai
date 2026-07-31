@@ -1,0 +1,133 @@
+# =============================================================================
+# Lookup AI — local development infrastructure
+# =============================================================================
+# Scope: BACKING SERVICES ONLY. The applications themselves run on the host via
+# `pnpm dev` so that hot-reload, debugger attachment and IDE tooling behave
+# normally. Application containers arrive with the deployment work in Phase 19.
+#
+# Usage:
+#   pnpm infra:up      start PostgreSQL + Redis in the background
+#   pnpm infra:logs    follow logs
+#   pnpm infra:down    stop (data is preserved in named volumes)
+#   pnpm infra:reset   stop AND delete all data
+#
+# The obsolete top-level `version:` key is intentionally omitted (Compose v2).
+# =============================================================================
+
+name: lookup-ai
+
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL — primary relational datastore
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:17-alpine
+    container_name: lookup-ai-postgres
+    # `unless-stopped` (not `always`): the container comes back after a reboot
+    # or Docker restart, but stays down if a developer stopped it on purpose.
+    restart: unless-stopped
+    environment:
+      # Defaults keep `docker compose up` working on a fresh clone with no .env,
+      # while still letting .env override every value.
+      POSTGRES_USER: ${POSTGRES_USER:-lookup_ai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lookup_ai_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-lookup_ai}
+      # Explicit initdb args: deterministic collation across host platforms,
+      # which prevents index-ordering differences between macOS/Linux/Windows.
+      #
+      # ⚠ OPEN DECISION — must be resolved before the first migration (roadmap
+      #   Phase 3). `C` collation sorts by BYTE VALUE, not linguistically. For a
+      #   platform ingesting multilingual SEO content that is very likely the
+      #   wrong default, and changing collation once data exists requires a full
+      #   reindex — a one-way door. The alternative is an ICU collation
+      #   (`--locale-provider=icu --icu-locale=und`). Left as `C` for now only
+      #   because it is reproducible and there is no schema yet to be affected.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      # Bound to loopback only — never expose a database on 0.0.0.0, not even
+      # in development.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Anything dropped in ./docker/postgres/init runs once, on first boot
+      # (extensions, roles). Migrations are owned by the app, not by this file.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    command:
+      # Conservative tuning for a developer laptop; production values are set by
+      # the managed database, not here.
+      - "postgres"
+      - "-c"
+      - "max_connections=200"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "log_min_duration_statement=500" # surface slow queries early
+    healthcheck:
+      # `pg_isready` with the real user/db, so the check fails if initdb failed.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lookup_ai} -d ${POSTGRES_DB:-lookup_ai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # Generous start period: first boot has to run initdb before it can pass.
+      start_period: 30s
+    stop_grace_period: 30s
+    networks:
+      - lookup-ai-network
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------------
+  # Redis — cache, rate limiting and background job queue
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7.4-alpine
+    container_name: lookup-ai-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-lookup_ai_dev_password}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    # Password auth is enabled even locally so that connection strings are
+    # structurally identical to production (fewer "works on my machine" bugs).
+    # `appendonly yes` gives durable queue state across restarts.
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:-lookup_ai_dev_password}
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 512mb
+      --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD-SHELL", 'redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    stop_grace_period: 15s
+    networks:
+      - lookup-ai-network
+    logging: *default-logging
+
+# -----------------------------------------------------------------------------
+# Named volumes — data survives `infra:down`; only `infra:reset` removes it.
+# -----------------------------------------------------------------------------
+volumes:
+  postgres-data:
+    name: lookup-ai-postgres-data
+  redis-data:
+    name: lookup-ai-redis-data
+
+# -----------------------------------------------------------------------------
+# Dedicated bridge network: service discovery by container name, and isolation
+# from other Compose projects on the same machine.
+# -----------------------------------------------------------------------------
+networks:
+  lookup-ai-network:
+    name: lookup-ai-network
+    driver: bridge

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // Emit-only configuration — see apps/api/tsconfig.build.json for the full
+  // reasoning. In short: a separate `tsBuildInfoFile` keeps the `--noEmit`
+  // type-check pass from convincing the build pass that it has nothing to do.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "src/**/*.test.ts",
+    "src/**/*.spec.ts",
+    "src/**/__tests__/**",
+    "src/**/__mocks__/**"
+  ]
+}

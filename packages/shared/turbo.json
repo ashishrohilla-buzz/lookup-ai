@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // This is currently the only workspace that produces a coverage report, so
+    // the output is declared here rather than in the root config — declaring
+    // `coverage/**` globally would make Turborepo warn "no output files found"
+    // for every workspace that has no tests yet.
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    }
+  }
+}

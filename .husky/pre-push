@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# =============================================================================
+# pre-push — the last cheap chance to catch a red build
+# =============================================================================
+# Type checking is repo-wide but Turborepo-cached, so on an unchanged tree this
+# is close to instant. Tests run here too; the full build is left to CI so that
+# pushing stays interactive.
+#
+# Escape hatch: `git push --no-verify` (use it knowingly, and expect CI to
+# disagree with you).
+# =============================================================================
+
+set -e
+
+pnpm run typecheck
+pnpm run test

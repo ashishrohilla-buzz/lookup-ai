@@ -1,0 +1,102 @@
+name: 🐛 Bug report
+description: Something behaves incorrectly. Not for security vulnerabilities — see SECURITY.md.
+title: "fix: "
+labels: ["bug", "needs-triage"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. The fields below exist because a bug report
+        without a reproduction usually costs more time than the bug itself.
+
+        **Do not include real credentials, tokens, or customer data** in any
+        field — issues are public. Redact before pasting.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: The actual behaviour, in one or two sentences.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands or clicks. A minimal case beats a complete one.
+      placeholder: |
+        1. pnpm install
+        2. pnpm dev
+        3. Open http://localhost:3000
+        4. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - apps/dashboard (Next.js)
+        - apps/api (NestJS)
+        - apps/worker
+        - packages/shared
+        - packages/ui
+        - packages/config
+        - packages/logger
+        - packages/auth
+        - Build / tooling (Turborepo, pnpm, TypeScript)
+        - CI / GitHub Actions
+        - Local infrastructure (Docker, PostgreSQL, Redis)
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Error message, stack trace, or failing command output. Redact secrets.
+      render: shell
+
+  - type: input
+    id: version
+    attributes:
+      label: Commit SHA or version
+      placeholder: e.g. 0.1.0 or a1b2c3d
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: "Output of: `node -v && pnpm -v` plus your OS."
+      placeholder: |
+        OS:   Windows 11 / macOS 15 / Ubuntu 24.04
+        Node: v22.16.0
+        pnpm: 10.11.0
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: This is not a security vulnerability (those go through SECURITY.md)
+          required: true
+        - label: I have removed all credentials and customer data from this report
+          required: true

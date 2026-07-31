@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // ---------------------------------------------------------------------------
+  // Emit-only configuration. This is the config `nest build` uses.
+  //
+  // WHY IT MUST BE SEPARATE FROM tsconfig.json — this is not ceremony:
+  //   `incremental: true` makes tsc write a `.tsbuildinfo` fingerprint. If the
+  //   type-check pass (`tsc --noEmit`) and the build pass share one config, they
+  //   also share one fingerprint file — so after `typecheck` runs, `build` sees
+  //   an up-to-date fingerprint, emits NOTHING, and leaves an empty dist/.
+  //   `pnpm build` alone looks fine; `pnpm verify` (typecheck then build) ships
+  //   an empty artefact. A distinct config with its own `tsBuildInfoFile` makes
+  //   the two passes independent.
+  //
+  // It also keeps tests and mocks out of the shipped output.
+  // ---------------------------------------------------------------------------
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "src/**/*.test.ts",
+    "src/**/*.spec.ts",
+    "src/**/__tests__/**",
+    "src/**/__mocks__/**"
+  ]
+}

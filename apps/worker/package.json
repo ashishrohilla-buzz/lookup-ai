@@ -1,0 +1,33 @@
+{
+  "name": "@lookup-ai/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "Lookup AI background worker — scheduled jobs and queue consumers (Phase 0: bootstrap only, no jobs).",
+  "license": "MIT",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc --project tsconfig.build.json",
+    "start": "node dist/main.js",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "clean": "rimraf dist .turbo coverage *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@lookup-ai/config": "workspace:*",
+    "@lookup-ai/logger": "workspace:*",
+    "@lookup-ai/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "rimraf": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

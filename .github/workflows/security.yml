@@ -1,0 +1,174 @@
+# =============================================================================
+# Lookup AI — Security scanning
+# =============================================================================
+# Kept in a SEPARATE workflow from ci.yml on purpose:
+#   * It runs on a schedule as well as on push — a dependency becomes vulnerable
+#     while your code sits untouched, so "on push" alone never finds it.
+#   * These jobs are deliberately NOT part of the `ci-success` required check.
+#     A newly published advisory would otherwise block every unrelated pull
+#     request in the repository, which trains people to bypass the gate. They
+#     surface as their own visible checks and in the Security tab instead.
+#
+# ⚠ UNVERIFIED: these jobs have never executed. They will run for the first time
+#   on the first push. Expect to tune them; treat a first-run failure as normal.
+# =============================================================================
+
+name: Security
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # 06:00 UTC every Monday — catches advisories published against unchanged code.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # CodeQL — static analysis (SAST)
+  # ---------------------------------------------------------------------------
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Required to upload results to the Security tab.
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ["javascript-typescript"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          # `security-and-quality` is broader than the default `security`
+          # suite. Worth the extra runtime on a codebase this small; revisit if
+          # analysis time becomes a problem.
+          queries: security-and-quality
+
+      # No build step: the JavaScript/TypeScript extractor analyses source
+      # directly, so we deliberately skip `autobuild` and the dependency install
+      # it would trigger.
+      - name: Analyse
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  # ---------------------------------------------------------------------------
+  # Secret scanning — full history
+  # ---------------------------------------------------------------------------
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # fetch-depth 0 is REQUIRED: a secret that was committed and then
+          # "removed" in a later commit still lives in history, and that is
+          # exactly the case worth catching.
+          fetch-depth: 0
+
+      - name: Scan history for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # NOTE: gitleaks-action requires GITLEAKS_LICENSE for organisation
+          # accounts (it is free for individuals and public repositories). If
+          # the job fails with a licence error, either add the secret or replace
+          # this step with the gitleaks binary invoked directly.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  # ---------------------------------------------------------------------------
+  # Dependency review — pull requests only
+  # ---------------------------------------------------------------------------
+  # Blocks a PR that INTRODUCES a vulnerable or badly-licensed dependency. This
+  # is the check that actually prevents new risk, as opposed to reporting the
+  # backlog of existing risk.
+  # ---------------------------------------------------------------------------
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+          # Copyleft licences are incompatible with a commercial SaaS
+          # distribution. Flag them at the point of introduction, when removing
+          # the dependency is still cheap.
+          deny-licenses: AGPL-1.0-or-later, AGPL-3.0-or-later, GPL-2.0-or-later, GPL-3.0-or-later
+
+  # ---------------------------------------------------------------------------
+  # Full dependency audit — reports the whole tree, including devDependencies
+  # ---------------------------------------------------------------------------
+  # ci.yml gates on `--prod` only. Dev dependencies still execute in CI with a
+  # repository token, so they are audited here too — visible, but non-blocking,
+  # because we hold documented accepted risks (see SECURITY.md).
+  # ---------------------------------------------------------------------------
+  audit-full:
+    name: Full dependency audit (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit every dependency, including dev
+        # Never fails the run. Its job is visibility: the summary below is what
+        # someone reads when deciding whether an accepted risk still holds.
+        continue-on-error: true
+        run: pnpm audit --audit-level low 2>&1 | tee audit.txt
+
+      - name: Publish audit summary
+        if: always()
+        run: |
+          {
+            echo "### Full dependency audit (informational)"
+            echo ""
+            echo "Gating audit lives in \`ci.yml\` and covers production dependencies only."
+            echo "Accepted risks are documented in \`SECURITY.md\`."
+            echo ""
+            echo '```'
+            tail -n 40 audit.txt 2>/dev/null || echo "no output captured"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

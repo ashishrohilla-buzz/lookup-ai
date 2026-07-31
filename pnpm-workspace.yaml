@@ -1,0 +1,57 @@
+# =============================================================================
+# pnpm workspace definition
+# =============================================================================
+# Every directory that matches a glob below becomes an independently versioned
+# workspace package. Cross-package imports are declared with the `workspace:*`
+# protocol so pnpm symlinks the local source instead of resolving the registry.
+# =============================================================================
+
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# -----------------------------------------------------------------------------
+# Dependency catalog (pnpm >= 9.5)
+# -----------------------------------------------------------------------------
+# Shared tooling versions are declared once here and referenced from each
+# package.json as `"typescript": "catalog:"`. This guarantees that every
+# workspace compiles with the *same* compiler/test-runner/type definitions and
+# turns a version bump into a single-line change instead of a repo-wide sweep.
+# -----------------------------------------------------------------------------
+catalog:
+  # Language & build toolchain
+  typescript: ^5.8.3
+  "@types/node": ^22.15.21
+  rimraf: ^6.0.1
+  tsx: ^4.19.4
+
+  # Linting & formatting (ESLint 8 line — see .eslintrc.cjs for the rationale)
+  eslint: ^8.57.1
+  prettier: ^3.5.3
+
+  # Testing — the runner and its coverage provider MUST be the SAME version.
+  # Vitest warns "running mixed versions is not supported" and the coverage
+  # numbers become untrustworthy. Ranges are pinned to one minor (not `^3`) so a
+  # stale lockfile entry cannot let them drift apart; bump both together.
+  vitest: ~3.2.7
+  "@vitest/coverage-v8": ~3.2.7
+
+  # React runtime (single copy across dashboard + ui package)
+  react: ^19.1.0
+  react-dom: ^19.1.0
+  "@types/react": ^19.1.4
+  "@types/react-dom": ^19.1.5
+
+# -----------------------------------------------------------------------------
+# Build-script allow-list (pnpm >= 10)
+# -----------------------------------------------------------------------------
+# pnpm 10 no longer executes dependency lifecycle scripts by default — a
+# meaningful supply-chain hardening. Only packages that genuinely need to
+# compile a native/binary artefact are allow-listed, and each addition here is
+# expected to be justified in code review.
+# -----------------------------------------------------------------------------
+onlyBuiltDependencies:
+  - "@tailwindcss/oxide"
+  - esbuild
+  - sharp
+  - unrs-resolver

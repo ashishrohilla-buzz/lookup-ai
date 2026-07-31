@@ -1,0 +1,51 @@
+# =============================================================================
+# Docker build context exclusions
+# =============================================================================
+# Keeping the context small is both a build-speed and a security concern: every
+# file sent to the daemon can end up in an image layer. Secrets and local build
+# output must never be copied in.
+# =============================================================================
+
+# Dependencies — always reinstalled inside the image from the lockfile
+**/node_modules
+.pnpm-store
+
+# Build output
+**/dist
+**/build
+**/.next
+**/.turbo
+**/out
+**/coverage
+**/*.tsbuildinfo
+
+# Secrets & local configuration
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+secrets/
+
+# Version control & CI
+.git
+.gitignore
+.github
+.husky
+
+# Editor / OS
+.vscode
+.idea
+**/.DS_Store
+Thumbs.db
+
+# Docs & tests (not needed at runtime; keep images minimal)
+docs
+**/*.md
+!README.md
+**/*.test.ts
+**/*.spec.ts
+
+# Local infrastructure definitions
+docker-compose.yml
+docker-compose.*.yml

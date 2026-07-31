@@ -1,0 +1,47 @@
+# =============================================================================
+# EditorConfig — https://editorconfig.org
+# =============================================================================
+# Prettier owns the formatting of files it understands; EditorConfig guarantees
+# sane defaults for everything else (Dockerfiles, .env, Makefiles, shell) and
+# for editors that have not yet loaded the Prettier extension.
+# =============================================================================
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+max_line_length = 100
+
+# Markdown: trailing whitespace is a hard line break, so it must be preserved.
+[*.md]
+trim_trailing_whitespace = false
+max_line_length = off
+
+# Go/Make-style files require real tabs.
+[{Makefile,*.mk}]
+indent_style = tab
+
+# Shell scripts must be LF even on Windows or they will not execute in Docker.
+[*.{sh,bash}]
+end_of_line = lf
+
+# YAML is whitespace-significant; keep it explicit.
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# Lockfiles and generated output are machine-owned.
+[{pnpm-lock.yaml,*.tsbuildinfo}]
+indent_style = unset
+indent_size = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+
+[*.env*]
+insert_final_newline = true
+max_line_length = off

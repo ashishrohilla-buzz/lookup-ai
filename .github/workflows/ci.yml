@@ -1,0 +1,269 @@
+# =============================================================================
+# Lookup AI — Continuous Integration
+# =============================================================================
+# Design decisions:
+#   * ONE reusable setup path (pnpm + Node + cache) shared by every job.
+#   * Quality gates run in a fixed order — format, lint, typecheck, test, build.
+#     Cheap checks fail first so contributors get feedback in seconds.
+#   * `pnpm install --frozen-lockfile` makes CI fail loudly if pnpm-lock.yaml is
+#     out of date, instead of silently resolving different versions than local.
+#   * Turborepo's local cache is persisted between runs, so an unchanged
+#     workspace is not rebuilt.
+#   * Least privilege: read-only token by default; jobs opt in to more.
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Allows a manual re-run from the Actions tab without an empty commit.
+  workflow_dispatch:
+
+# A new push to the same branch cancels the previous run — saves runner minutes
+# and stops stale results from landing after a fix.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Turborepo emits hyperlinks/spinners that are unreadable in CI logs.
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  DO_NOT_TRACK: 1
+  # Remote caching is optional: the workflow works with these unset.
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+  HUSKY: 0 # never install Git hooks on a runner
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Quality gates — formatting, linting, types, tests, build.
+  # Matrix over the supported Node range so we find engine-specific breakage
+  # before a developer does.
+  # ---------------------------------------------------------------------------
+  quality:
+    name: Quality (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      # Do not cancel the 22.x leg because 20.x failed — we want both results.
+      fail-fast: false
+      matrix:
+        node-version: ["20.x", "22.x"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Turborepo compares against the base commit to scope affected tasks.
+          fetch-depth: 0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          # Version intentionally omitted: it is read from the `packageManager`
+          # field in package.json, so CI and local installs can never drift.
+          run_install: false
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          # Caches the pnpm store keyed on pnpm-lock.yaml.
+          cache: pnpm
+
+      - name: Restore Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-node${{ matrix.node-version }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-node${{ matrix.node-version }}-
+            turbo-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify .env.example is complete
+        run: pnpm run env:check:template
+
+      - name: Check formatting
+        run: pnpm run format:check
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Test
+        run: pnpm run test
+
+      - name: Build
+        run: pnpm run build
+        env:
+          # Exercise the deployment artefact on every run: this produces the
+          # standalone Next.js server bundle that Phase 19 containers ship.
+          # Left off locally because its file-tracing step needs symlink
+          # privileges that Windows does not grant by default.
+          NEXT_BUILD_STANDALONE: "true"
+
+      # -----------------------------------------------------------------------
+      # Regression guard: a green build that produced nothing
+      # -----------------------------------------------------------------------
+      # This is not hypothetical. `tsc --noEmit` (typecheck) and an emitting
+      # build once shared a tsconfig, so they shared one `.tsbuildinfo`
+      # fingerprint — typecheck ran first, the build decided it was already up
+      # to date, and `apps/api/dist` came out EMPTY while `pnpm build` exited 0.
+      # Nothing in the pipeline noticed. Separate `tsconfig.build.json` files fix
+      # the cause; this step makes the symptom impossible to ship again,
+      # including for workspaces added later.
+      # -----------------------------------------------------------------------
+      - name: Assert build artefacts are non-empty
+        run: |
+          set -uo pipefail
+          status=0
+          for dir in apps/api/dist apps/worker/dist packages/auth/dist \
+                     packages/config/dist packages/logger/dist packages/shared/dist; do
+            if [ ! -d "$dir" ] || [ -z "$(find "$dir" -name '*.js' -print -quit)" ]; then
+              echo "::error title=Empty build output::$dir contains no compiled JavaScript"
+              status=1
+            else
+              echo "ok: $dir ($(find "$dir" -name '*.js' | wc -l) js files)"
+            fi
+          done
+          # The dashboard emits a Next.js build directory rather than dist/.
+          if [ ! -d apps/dashboard/.next ] || [ -z "$(ls -A apps/dashboard/.next)" ]; then
+            echo "::error title=Empty build output::apps/dashboard/.next is missing or empty"
+            status=1
+          else
+            echo "ok: apps/dashboard/.next"
+          fi
+          # packages/ui is a just-in-time package: it ships TypeScript source and
+          # is transpiled by the consumer, so it is CORRECTLY absent from the list
+          # above. Do not "fix" that by adding it.
+          exit $status
+
+  # ---------------------------------------------------------------------------
+  # Commit message policy — pull requests only.
+  # Runs separately so a bad commit message does not hide a real test failure.
+  # ---------------------------------------------------------------------------
+  commitlint:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate commits in this pull request
+        run: >
+          pnpm exec commitlint
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+          --verbose
+
+  # ---------------------------------------------------------------------------
+  # Dependency & supply-chain audit.
+  # Non-blocking for `low`/`moderate`, blocking for `high`/`critical`.
+  # ---------------------------------------------------------------------------
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit for high-severity advisories
+        run: pnpm audit --audit-level high --prod
+
+  # ---------------------------------------------------------------------------
+  # Local infrastructure smoke test: proves docker-compose.yml is valid and that
+  # both services actually reach a healthy state.
+  # ---------------------------------------------------------------------------
+  infrastructure:
+    name: Infrastructure smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose file
+        run: docker compose config --quiet
+
+      - name: Start PostgreSQL and Redis
+        run: docker compose up --detach --wait --wait-timeout 120
+
+      - name: Report container health
+        if: always()
+        run: docker compose ps
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes
+
+  # ---------------------------------------------------------------------------
+  # Single required status check. Branch protection points at this job only, so
+  # adding or renaming a job above never requires touching branch settings.
+  # ---------------------------------------------------------------------------
+  ci-success:
+    name: CI
+    runs-on: ubuntu-latest
+    # `commitlint` is included so the commit-message policy is genuinely enforced
+    # at the merge gate. It is PR-only, so on a push event it reports `skipped` —
+    # which the check below deliberately treats as acceptable. Without it here,
+    # this job's own comment ("the single required status check") was untrue: a
+    # non-conforming commit message could not block a merge.
+    needs: [quality, commitlint, audit, infrastructure]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any required job did not succeed
+        # Only `failure` and `cancelled` fail the gate. `skipped` must pass, or a
+        # conditional job would permanently block every push to main.
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error title=CI failed::One or more required jobs did not succeed."
+          echo "quality:        ${{ needs.quality.result }}"
+          echo "commitlint:     ${{ needs.commitlint.result }}"
+          echo "audit:          ${{ needs.audit.result }}"
+          echo "infrastructure: ${{ needs.infrastructure.result }}"
+          exit 1
+      - name: Report success
+        run: echo "All required checks passed."

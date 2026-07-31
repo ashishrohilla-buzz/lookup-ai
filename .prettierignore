@@ -1,0 +1,40 @@
+# =============================================================================
+# Files Prettier must never touch
+# =============================================================================
+# Rule of thumb: anything generated, vendored, or byte-significant.
+# =============================================================================
+
+# Dependencies & lockfiles (lockfile formatting is owned by pnpm)
+node_modules/
+pnpm-lock.yaml
+
+# Build output
+dist/
+build/
+out/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Generated type definitions
+next-env.d.ts
+
+# Secrets / local-only files — never rewritten, never accidentally staged
+.env
+.env.*
+!.env.example
+
+# Binary & vendored assets
+*.ico
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.woff
+*.woff2
+
+# Version control / CI internals
+.git/
+pnpm-workspace-state.json

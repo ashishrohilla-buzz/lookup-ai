@@ -1,0 +1,117 @@
+# =============================================================================
+# Dependabot — automated dependency maintenance
+# =============================================================================
+# Strategy: group updates so we review a handful of meaningful PRs per week
+# instead of dozens of single-package ones. Major upgrades stay separate because
+# they need real review; patch/minor bumps are batched.
+# =============================================================================
+
+version: 2
+
+updates:
+  # ---------------------------------------------------------------------------
+  # JavaScript / TypeScript dependencies (pnpm workspace root covers all
+  # workspaces because Dependabot follows the workspace definition).
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 8
+    versioning-strategy: increase
+    labels:
+      - dependencies
+    commit-message:
+      # Conventional Commits, so commitlint accepts Dependabot's PRs.
+      prefix: build
+      prefix-development: build
+      include: scope
+    groups:
+      # Linting/formatting toolchain moves together or not at all — a mismatched
+      # ESLint/plugin pair breaks every workspace at once.
+      lint-toolchain:
+        patterns:
+          - "eslint*"
+          - "@typescript-eslint/*"
+          - "prettier*"
+        update-types: ["minor", "patch"]
+      types:
+        patterns:
+          - "@types/*"
+        update-types: ["minor", "patch"]
+      nest:
+        patterns:
+          - "@nestjs/*"
+        update-types: ["minor", "patch"]
+      next-react:
+        patterns:
+          - "next"
+          - "react"
+          - "react-dom"
+          - "eslint-config-next"
+        update-types: ["minor", "patch"]
+      build-tooling:
+        patterns:
+          - "turbo"
+          - "typescript"
+          - "vitest"
+          - "tsx"
+          - "rimraf"
+        update-types: ["minor", "patch"]
+    ignore:
+      # -----------------------------------------------------------------------
+      # Major-version policy
+      # -----------------------------------------------------------------------
+      # This previously ignored `"*"`, which was a mistake: it meant NO major
+      # ever produced a pull request, leaving the repository with no automated
+      # route off an end-of-life dependency — precisely the situation ESLint 8 is
+      # in today. The ignore list is now limited to frameworks whose majors
+      # genuinely need a planned migration. Everything else, including the
+      # linting toolchain, now gets a major PR that a human can schedule or close
+      # on its merits.
+      # -----------------------------------------------------------------------
+      - dependency-name: "next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@nestjs/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "turbo"
+        update-types: ["version-update:semver-major"]
+
+  # ---------------------------------------------------------------------------
+  # GitHub Actions — pinned action versions rot silently and are a supply-chain
+  # surface, so they get their own weekly sweep.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels:
+      - ci
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # ---------------------------------------------------------------------------
+  # Container images used by local infrastructure.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels:
+      - infrastructure
+    commit-message:
+      prefix: build

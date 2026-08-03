@@ -87,15 +87,33 @@ jobs:
           # exactly the case worth catching.
           fetch-depth: 0
 
-      - name: Scan history for committed secrets
-        uses: gitleaks/gitleaks-action@v2
+      # The gitleaks BINARY, pinned, rather than gitleaks/gitleaks-action.
+      #
+      # WHY: the action requires GITLEAKS_LICENSE for organisation accounts and
+      # fails when the secret is absent — `${{ secrets.GITLEAKS_LICENSE }}`
+      # resolves to an empty string, which it treats as an invalid licence rather
+      # than as "not provided". That failed run #1 here while the scanner itself
+      # was clean: gitleaks v8.30.1 run locally over all 15 commits reports
+      # "no leaks found", exit 0.
+      #
+      # Invoking the binary directly removes the licensing question entirely,
+      # pins the exact scanner version (the action floats), and needs no secret.
+      - name: Install gitleaks
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # NOTE: gitleaks-action requires GITLEAKS_LICENSE for organisation
-          # accounts (it is free for individuals and public repositories). If
-          # the job fails with a licence error, either add the secret or replace
-          # this step with the gitleaks binary invoked directly.
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          set -euo pipefail
+          curl -sSfL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan history for committed secrets
+        # `--redact` keeps any finding out of the public log — a leaked secret
+        # must not be re-leaked by the job that detected it.
+        # `--exit-code 1` makes a finding fail the job.
+        run: gitleaks git --no-banner --redact --exit-code 1 .
 
   # ---------------------------------------------------------------------------
   # Dependency review — pull requests only

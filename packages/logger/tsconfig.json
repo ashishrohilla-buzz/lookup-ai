@@ -1,14 +1,16 @@
-{
+﻿{
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "rootDir": "./src",
+    // No `rootDir`: this config never emits (typecheck runs --noEmit) and a
+    // rootDir would reject vitest.config.ts. Emit-time rootDir is in
+    // tsconfig.build.json.
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", "coverage"]
 }

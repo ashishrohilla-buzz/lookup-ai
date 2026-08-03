@@ -5,7 +5,13 @@
   // `dist/` output contains exactly the public surface of the package.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    // Explicit, because tsconfig.json omits it (see there). TypeScript would
+    // otherwise INFER rootDir from the common root of the included files — which
+    // happens to be src/ today, but silently shifts dist/ one level deeper the
+    // moment anything outside src/ enters the build. That would break the
+    // `main: ./dist/index.js` entry point with no error.
+    "rootDir": "./src"
   },
   "include": ["src/**/*.ts"],
   "exclude": [

@@ -90,8 +90,19 @@ module.exports = {
     ],
 
     // --- Promise handling ----------------------------------------------------
+    // Genuinely valuable: `.then()` chains are banned outright.
     'promise/prefer-await-to-then': 'error',
-    'promise/prefer-await-to-callbacks': 'warn',
+    // Turned OFF after a 100% false-positive rate in this codebase. It matches on
+    // *shape and naming*, not on actual callback APIs, so it fired on:
+    //   * `AsyncLocalStorage.run(store, callback)` — inherently callback-based,
+    //     with no promise equivalent to migrate to;
+    //   * any function whose first parameter is named `error` (Node error-first
+    //     detection), including ordinary test callbacks;
+    //   * `ExceptionFilter.catch(exception, host)` — not a promise at all.
+    // A rule whose only effect is to accumulate `eslint-disable` comments erodes
+    // the credibility of every other rule here. `no-floating-promises` and
+    // `prefer-await-to-then` already cover the real risk.
+    'promise/prefer-await-to-callbacks': 'off',
     'promise/always-return': ['error', { ignoreLastCallback: true }],
     'promise/catch-or-return': ['error', { allowFinally: true }],
   },
@@ -293,6 +304,11 @@ module.exports = {
         '@typescript-eslint/explicit-module-boundary-types': 'off',
         'no-restricted-syntax': 'off',
         'no-console': 'off',
+        // A test double must match an async signature even when its body has
+        // nothing to await — `async () => { expect(...) }` passed to a handler
+        // typed `() => Promise<T>`. Requiring a token `await` there adds noise
+        // without adding safety.
+        '@typescript-eslint/require-await': 'off',
       },
     },
 

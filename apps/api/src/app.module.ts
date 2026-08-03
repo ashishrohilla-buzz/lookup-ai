@@ -1,39 +1,77 @@
-import { Module } from '@nestjs/common';
+import {
+  type DynamicModule,
+  type MiddlewareConsumer,
+  Module,
+  type NestModule,
+} from '@nestjs/common';
+
+import { type AppConfig } from '@lookup-ai/config';
+
+import { HealthModule } from './health/health.module';
+import { CorrelationMiddleware } from './observability/correlation.middleware';
+import { ObservabilityModule } from './observability/observability.module';
 
 /**
  * =============================================================================
  * Root application module
  * =============================================================================
- * INTENTIONALLY EMPTY.
+ * Composes feature modules; contains no business logic itself.
  *
- * Phase 0 delivers a bootable Nest application with ZERO controllers, providers
- * and routes — the API responds 404 to everything, which is the correct
- * behaviour for a foundation with no business logic.
+ * PHASE 1 CONTENTS
+ *   * ObservabilityModule — validated configuration and the logger (global)
+ *   * HealthModule        — /health and /ready
+ *   * CorrelationMiddleware — request id on every route
+ *
+ *   There are still no business endpoints. `/health` and `/ready` are
+ *   infrastructure, not features.
  *
  * HOW THIS GROWS (Clean Architecture)
- *   The root module composes *feature* modules; it never contains business
- *   logic itself. Each feature module owns four layers, with dependencies only
- *   ever pointing inwards:
+ *   Each feature module owns four layers, with dependencies pointing only
+ *   inwards:
  *
- *     domain/          entities, value objects, domain events   (no imports at all)
+ *     domain/          entities, value objects, domain events   (imports nothing)
  *       ^
  *     application/     use cases, ports (interfaces)            (imports domain)
  *       ^
- *     infrastructure/  adapters: DB repositories, HTTP clients  (implements ports)
+ *     infrastructure/  adapters: repositories, HTTP clients     (implements ports)
  *       ^
  *     presentation/    controllers, DTOs, guards                (calls use cases)
  *
- *   Concretely, `@Module({ imports: [...] })` below will list things like
- *   `ConfigModule`, `DatabaseModule`, `AuthModule` (Phase 2), `ProjectsModule`
- *   (Phase 3) and `IntegrationsModule` (Phase 6+). Connector implementations
- *   (WordPress, GitHub, Jira, GA4, GSC, Clarity, Semrush, calendars, AI
- *   providers) are infrastructure adapters behind application-layer ports, so
- *   adding a vendor never changes a use case.
+ *   Phase 2 adds AuthModule; Phase 3 DatabaseModule and ProjectsModule; Phase 6+
+ *   IntegrationsModule with one adapter per connector. Connector implementations
+ *   are infrastructure behind application ports, so adding a vendor never changes
+ *   a use case.
  * =============================================================================
  */
-@Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-})
-export class AppModule {}
+@Module({})
+export class AppModule implements NestModule {
+  /**
+   * Builds the root module around already-validated configuration.
+   *
+   * Configuration is passed in from the bootstrap rather than loaded here: it is
+   * read once at the process boundary, so a module that loaded it again could
+   * disagree with what the bootstrap validated.
+   *
+   * @param config validated configuration
+   * @param buildVersion deploy identifier, attached to every log record
+   */
+  public static forRoot(config: AppConfig, buildVersion: string): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [ObservabilityModule.forRoot(config, buildVersion), HealthModule],
+    };
+  }
+
+  /**
+   * Applies correlation to every route.
+   *
+   * Registered as middleware rather than an interceptor because middleware runs
+   * before guards — so a request rejected during authentication still has a
+   * request id, which is the id the customer quotes to support.
+   */
+  public configure(consumer: MiddlewareConsumer): void {
+    // Express 5 requires a named wildcard; the bare '*' pattern from Express 4
+    // throws a path-to-regexp parse error at startup.
+    consumer.apply(CorrelationMiddleware).forRoutes('{*path}');
+  }
+}

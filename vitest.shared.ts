@@ -36,6 +36,15 @@ interface SharedConfigOptions {
    * test script, because there is genuinely nothing to measure.
    */
   readonly thresholds?: CoverageThresholds;
+  /**
+   * Extra paths to exclude from coverage, on top of the shared defaults.
+   *
+   * Intended for process bootstrap files that cannot be imported without side
+   * effects (`main.ts` starts a server). Every entry needs a comment at the call
+   * site justifying it — excluding code from coverage to hit a threshold is
+   * exactly the gaming this policy exists to prevent.
+   */
+  readonly coverageExclude?: readonly string[];
 }
 
 /**
@@ -45,7 +54,7 @@ interface SharedConfigOptions {
  * @returns a Vitest configuration object
  */
 export function createVitestConfig(options: SharedConfigOptions): ViteUserConfig {
-  const { name, thresholds } = options;
+  const { name, thresholds, coverageExclude = [] } = options;
 
   return defineConfig({
     test: {
@@ -83,6 +92,7 @@ export function createVitestConfig(options: SharedConfigOptions): ViteUserConfig
           'src/**/*.d.ts',
           // Barrel files only re-export; covering them measures nothing.
           'src/index.ts',
+          ...coverageExclude,
         ],
         ...(thresholds === undefined ? {} : { thresholds: { ...thresholds } }),
       },

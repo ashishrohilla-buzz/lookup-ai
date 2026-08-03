@@ -21,15 +21,17 @@
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --coverage",
     "test:watch": "vitest",
     "clean": "rimraf dist .turbo coverage *.tsbuildinfo"
   },
   "dependencies": {
-    "@lookup-ai/shared": "workspace:*"
+    "@lookup-ai/shared": "workspace:*",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "rimraf": "catalog:",
     "typescript": "catalog:",

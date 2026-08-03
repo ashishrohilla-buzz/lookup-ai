@@ -3,7 +3,11 @@
   // Emit-only configuration — see packages/shared/tsconfig.build.json.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    // Explicit, because tsconfig.json omits it — see the note there. Without it
+    // TypeScript infers rootDir from the common input root, which shifts dist/
+    // one level deeper as soon as a file outside src/ enters the build.
+    "rootDir": "./src"
   },
   "include": ["src/**/*.ts"],
   "exclude": [

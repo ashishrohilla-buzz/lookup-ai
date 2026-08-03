@@ -32,7 +32,9 @@
 
     // --- Emit -----------------------------------------------------------------
     "outDir": "./dist",
-    "rootDir": "./src",
+    // No `rootDir` here: this config never emits (`typecheck` runs --noEmit) and
+    // a rootDir would reject vitest.config.ts, which sits beside package.json.
+    // Emit-time rootDir lives in tsconfig.build.json, where it matters.
     "declaration": false, // an application is not consumed as a library
     "declarationMap": false,
     "sourceMap": true,
@@ -47,6 +49,8 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/**/*.ts"],
+  // Includes the Vitest config: type-aware ESLint fails on any file that no
+  // tsconfig claims. tsconfig.build.json narrows this for emit.
+  "include": ["src/**/*.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", "coverage"]
 }

@@ -4,7 +4,10 @@
   // rationale (tests are type-checked but never shipped in dist/).
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    // Re-declared here because tsconfig.json deliberately omits it (see there).
+    // Emit needs it so dist/ mirrors src/ rather than nesting under src/.
+    "rootDir": "./src"
   },
   "include": ["src/**/*.ts"],
   "exclude": [

@@ -16,7 +16,12 @@
   // ---------------------------------------------------------------------------
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    // Explicit, because tsconfig.json omits it (see there). Without it TypeScript
+    // infers rootDir from the common input root, which shifts dist/ one level
+    // deeper the moment a file outside src/ enters the build — silently breaking
+    // the `main: dist/main.js` entry point.
+    "rootDir": "./src"
   },
   "include": ["src/**/*.ts"],
   "exclude": [

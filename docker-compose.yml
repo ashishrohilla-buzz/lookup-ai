@@ -84,7 +84,7 @@ services:
   # Redis — cache, rate limiting and background job queue
   # ---------------------------------------------------------------------------
   redis:
-    image: redis:7.4-alpine
+    image: redis:8.10-alpine
     container_name: lookup-ai-redis
     restart: unless-stopped
     environment:

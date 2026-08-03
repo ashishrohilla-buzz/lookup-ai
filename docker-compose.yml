@@ -21,7 +21,7 @@ services:
   # PostgreSQL — primary relational datastore
   # ---------------------------------------------------------------------------
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     container_name: lookup-ai-postgres
     # `unless-stopped` (not `always`): the container comes back after a reboot
     # or Docker restart, but stays down if a developer stopped it on purpose.

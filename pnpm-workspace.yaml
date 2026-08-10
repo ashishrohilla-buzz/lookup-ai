@@ -39,8 +39,8 @@ catalog:
   # React runtime (single copy across dashboard + ui package)
   react: ^19.1.0
   react-dom: ^19.1.0
-  "@types/react": ^19.1.4
-  "@types/react-dom": ^19.1.5
+  "@types/react": ^19.2.18
+  "@types/react-dom": ^19.2.4
 
 # -----------------------------------------------------------------------------
 # Build-script allow-list (pnpm >= 10)

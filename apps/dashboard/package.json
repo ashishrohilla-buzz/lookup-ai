@@ -21,7 +21,7 @@
     "@lookup-ai/logger": "workspace:*",
     "@lookup-ai/shared": "workspace:*",
     "@lookup-ai/ui": "workspace:*",
-    "next": "^15.3.2",
+    "next": "^15.5.25",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

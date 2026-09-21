@@ -37,10 +37,10 @@ catalog:
   "@vitest/coverage-v8": ~3.2.7
 
   # React runtime (single copy across dashboard + ui package)
-  react: ^19.1.0
-  react-dom: ^19.1.0
-  "@types/react": ^19.1.4
-  "@types/react-dom": ^19.1.5
+  react: ^19.3.0
+  react-dom: ^19.3.0
+  "@types/react": ^19.3.0
+  "@types/react-dom": ^19.3.0
 
 # -----------------------------------------------------------------------------
 # Build-script allow-list (pnpm >= 10)

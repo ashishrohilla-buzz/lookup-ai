@@ -27,7 +27,7 @@ catalog:
 
   # Linting & formatting (ESLint 8 line — see .eslintrc.cjs for the rationale)
   eslint: ^8.57.1
-  prettier: ^3.5.3
+  prettier: ^3.9.8
 
   # Testing — the runner and its coverage provider MUST be the SAME version.
   # Vitest warns "running mixed versions is not supported" and the coverage
